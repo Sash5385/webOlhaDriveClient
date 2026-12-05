@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { subscribeMyBookings, getConfirmedSchoolHours, getCompletedHours } from '../firebase/db'
+import { auth } from '../firebase/config'
 
 export function useBookings(uid, profile) {
   const [bookings, setBookings] = useState([])
@@ -12,7 +13,10 @@ export function useBookings(uid, profile) {
       return
     }
     setLoading(true)
-    const unsub = subscribeMyBookings(uid, profile?.phone, (list) => {
+    // bookings_by_phone читається лише за номером, підтвердженим SMS (правила БД);
+    // номер із профілю не підтверджений — його не використовуємо
+    const verifiedPhone = auth.currentUser?.uid === uid ? auth.currentUser.phoneNumber : null
+    const unsub = subscribeMyBookings(uid, verifiedPhone, (list) => {
       // Сортуємо: найближчі першими
       list.sort((a, b) => {
         const dateA = new Date(`${a.date}T${a.time || '00:00'}`)
@@ -23,7 +27,7 @@ export function useBookings(uid, profile) {
       setLoading(false)
     })
     return unsub
-  }, [uid, profile?.phone])
+  }, [uid])
 
   const manualHours = profile?.hoursOffset || 0
   const schoolHours = getConfirmedSchoolHours(bookings) + manualHours
