@@ -536,14 +536,21 @@ export async function getAdminServices() {
 // ─── CHAT ────────────────────────────────────────────────────────
 export function subscribeStudentChat(uid, callback) {
   const r = ref(db, `chats/${uid}`)
-  const handler = onValue(r, snap => {
-    const data = snap.val() || {}
+  // «Очистити чат» у учня лише ховає історію в себе (chatMeta/{uid}/studentClearedAt) —
+  // видаляти повідомлення інструктора правила БД не дозволяють
+  const rc = ref(db, `chatMeta/${uid}/studentClearedAt`)
+  let data = {}
+  let clearedAt = 0
+  const emit = () => {
     const msgs = Object.entries(data)
       .map(([id, m]) => ({ ...m, id }))
+      .filter(m => (m.ts || 0) > clearedAt)
       .sort((a, b) => (a.ts || 0) - (b.ts || 0))
     callback(msgs)
-  })
-  return () => off(r, 'value', handler)
+  }
+  const handler = onValue(r, snap => { data = snap.val() || {}; emit() })
+  const hc = onValue(rc, snap => { clearedAt = Number(snap.val()) || 0; emit() }, () => {})
+  return () => { off(r, 'value', handler); off(rc, 'value', hc) }
 }
 
 export async function sendStudentMessage(uid, text) {
@@ -566,9 +573,7 @@ export async function markDirectChatRead(uid) {
 }
 
 export async function clearStudentChat(uid) {
-  await remove(ref(db, `chats/${uid}`))
-  await set(ref(db, `chatMeta/${uid}/unreadForStudent`), 0)
-  await set(ref(db, `chatMeta/${uid}/unreadForAdmin`), 0)
+  await update(ref(db, `chatMeta/${uid}`), { studentClearedAt: Date.now(), unreadForStudent: 0 })
 }
 
 export function subscribeDirectUnread(uid, callback) {
