@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /cabinet
+Disallow: /auth
+Sitemap: https://olhadrive.kiev.ua/sitemap.xml
