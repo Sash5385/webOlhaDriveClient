@@ -106,6 +106,18 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const pendingBookingRef = useRef(null)
 
+  // Тост про збій запиту до БД (див. dbFail у errorReporter.js) — не частіше разу на 5 с
+  const dbErrAtRef = useRef(0)
+  useEffect(() => {
+    const onErr = (e) => {
+      if (Date.now() - dbErrAtRef.current < 5000) return
+      dbErrAtRef.current = Date.now()
+      showToast(e.detail || 'Не вдалося зв\'язатися з сервером. Перевірте інтернет.')
+    }
+    window.addEventListener('app-db-error', onErr)
+    return () => window.removeEventListener('app-db-error', onErr)
+  }, [showToast])
+
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u)

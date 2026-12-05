@@ -4,6 +4,7 @@ import { getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, parseYMD 
 import { getInitials, pluralize } from '../../utils/format'
 import { useToast } from '../../hooks/useToast'
 import './BookTab.css'
+import { dbFail } from '../../errorReporter'
 
 const FALLBACK_SERVICES = [
   { id:'sv1', name:'Автошкола 1 год',  type:'school',  duration:60,  price:600,  colorId:'blue'   },
@@ -106,7 +107,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
   const [studentNote, setStudentNote] = useState("")
 
   useEffect(() => {
-    getAdminSettings().then(s => setAdminSettings(s)).catch(() => {})
+    getAdminSettings().then(s => setAdminSettings(s)).catch(dbFail('book:settings'))
     getAdminServices().then(list => {
       setServices(list.length > 0 ? list : FALLBACK_SERVICES)
     }).catch(() => {

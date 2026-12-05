@@ -4,6 +4,7 @@ import { useTheme } from '../hooks/useTheme'
 import { getAdminServices, getUpcomingFreeSlots, subscribeApprovedReviews } from '../firebase/db'
 import { parseYMD, getDayName, getMonthShort, formatDateYMD } from '../utils/date'
 import './Landing.css'
+import { dbFail } from '../errorReporter'
 
 // Та сама палітра, що й у виборі кольору послуги в адмінці (colorId) —
 // бабл ціни на лендингу тонується в колір, обраний для послуги там.
@@ -125,11 +126,11 @@ export default function Landing({ user, profile }) {
   }
 
   useEffect(() => {
-    getAdminServices().then(setServices).catch(() => {})
+    getAdminServices().then(setServices).catch(() => {}) // гість без входу не має прав на admin_data/services — тихо
   }, [])
 
   useEffect(() => {
-    getUpcomingFreeSlots(12).then(setUpcomingSlots).catch(() => {})
+    getUpcomingFreeSlots(12).then(setUpcomingSlots).catch(dbFail('landing:slots'))
   }, [])
 
   useEffect(() => subscribeApprovedReviews(setAppReviews), [])
