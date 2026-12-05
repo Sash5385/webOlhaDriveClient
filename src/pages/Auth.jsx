@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { track } from '../utils/analytics'
 import { sendSmsCode, verifySmsCode, resetRecaptcha, getSmsErrorMessage, renderRecaptcha, isIOSDevice, isInAppBrowser, signInWithGoogle, signOut } from '../firebase/auth'
 import { signInWithEmail, signUpWithEmail, sendPasswordReset } from '../firebase/auth-email'
 import { saveUserProfile, getUserProfile } from '../firebase/db'
@@ -263,6 +264,7 @@ export default function Auth({ user, profile, onProfileSaved }) {
       }
 
       await saveUserProfile(uid, data)
+      track('sign_up', { method: user?.providerData?.[0]?.providerId || 'unknown' })
       sessionStorage.removeItem('id4_invite_token')
       if (onProfileSaved) await onProfileSaved()
       const r = localStorage.getItem('redirectAfterLogin') || '/cabinet'
@@ -746,6 +748,7 @@ export default function Auth({ user, profile, onProfileSaved }) {
           {termsOpen && !termsAgreed && (
             <div style={{background:'var(--surface)',borderRadius:14,padding:'14px 16px',marginTop:-8,marginBottom:12,boxShadow:'var(--shadow)'}}>
               <pre style={{fontSize:12,lineHeight:1.7,color:'var(--dim)',whiteSpace:'pre-wrap',fontFamily:'inherit',margin:0,maxHeight:200,overflowY:'auto'}}>{TERMS_TEXT}</pre>
+              <a href="/privacy.html" target="_blank" rel="noreferrer" style={{display:'inline-block',marginTop:8,fontSize:12,color:'var(--accent)'}}>Політика конфіденційності</a>
               <button className="btn-primary" style={{marginTop:12}} onClick={()=>{setTermsAgreed(true);setTermsOpen(false)}}>
                 Погоджуюсь ✓
               </button>

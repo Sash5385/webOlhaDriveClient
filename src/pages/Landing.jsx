@@ -550,6 +550,7 @@ export default function Landing({ user, profile }) {
             <button className="footer-install-btn" onClick={handleInstallClick}>📲 Встановити додаток</button>
           )}
           <div>© 2026 OlhaDrive. Школа водіння в Києві.</div>
+          <div><a href="/privacy.html" style={{ color: 'inherit' }}>Політика конфіденційності</a></div>
         </div>
 
       </div>

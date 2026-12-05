@@ -3,6 +3,7 @@
 } from 'firebase/database'
 import { db, auth } from './config'
 import { restoreRangeUpdates } from '../utils/slotRules'
+import { track } from '../utils/analytics'
 
 // в”Ђв”Ђв”Ђ ACCESS CONTROL в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 // Заблокований адміном учень не бачить явного повідомлення про блок —
@@ -184,6 +185,7 @@ export async function createBooking(uid, booking) {
     status: 'pending',
     createdAt: Date.now()
   })
+  track('booking_created', { service: clean.serviceType || '', value: Number(clean.price) || 0, currency: 'UAH' })
   return r.key
 }
 
@@ -234,6 +236,7 @@ export async function cancelBooking(uid, bookingId, { isReschedule = false } = {
       [`bookings/${uid}/${bookingId}/cancelledBy`]: isReschedule ? 'reschedule' : 'student',
     })
   }
+  track(isReschedule ? 'booking_rescheduled' : 'booking_cancelled', { service: booking.serviceType || '' })
 }
 
 // в”Ђв”Ђв”Ђ QUEUE (Р»РёСЃС‚ РѕС‡С–РєСѓРІР°РЅРЅСЏ) в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
