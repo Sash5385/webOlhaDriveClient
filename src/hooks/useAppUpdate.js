@@ -32,6 +32,12 @@ export function useAppUpdate() {
     })
 
     const onVisible = () => {
+      // Тихе оновлення: застосунок згорнули, а новий SW чекає — активуємо його (controllerchange
+      // у vite.config.js перезавантажить сторінку без анімації, поки її не видно)
+      if (document.hidden && waitingWorkerRef.current) {
+        waitingWorkerRef.current.postMessage({ type: 'SKIP_WAITING' })
+        return
+      }
       if (!document.hidden) {
         navigator.serviceWorker.ready.then(r => r.update()).catch(() => {})
       }
@@ -77,5 +83,6 @@ export function useAppUpdate() {
     }
   }
 
-  return { needRefresh, updateServiceWorker, isUpdating }
+  // Банер «Доступне оновлення» не показуємо — оновлення тихе (див. onVisible і vite.config.js)
+  return { needRefresh: needRefresh && false, updateServiceWorker, isUpdating }
 }

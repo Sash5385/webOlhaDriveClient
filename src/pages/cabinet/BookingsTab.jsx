@@ -7,6 +7,7 @@ import { parseYMD, getMonthShort, getMonthGrid, getMonthName, formatDateYMD, isP
 import { googleCalendarLink, downloadICS, onGoogleCalendarClick } from '../../utils/calendar'
 import './BookingsTab.css'
 import './BookTab.css'
+import { dbFail } from '../../errorReporter'
 
 // Ціна послуги на дату уроку: якщо задано nextPrice/nextPriceFrom і дата
 // уроку вже досягла nextPriceFrom — використовуємо нову ціну (див. BookTab.jsx).
@@ -45,8 +46,8 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
   const durationHours = booking.durationHours || 1
 
   useEffect(() => {
-    getAdminSettings().then(s => setAdminSettings(s)).catch(() => {})
-    getAdminServices().then(list => setServices(list)).catch(() => {})
+    getAdminSettings().then(s => setAdminSettings(s)).catch(dbFail('bookings:settings'))
+    getAdminServices().then(list => setServices(list)).catch(dbFail('bookings:services'))
   }, [])
 
   useEffect(() => {
@@ -299,7 +300,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
   const [adminSettings, setAdminSettings] = useState({ studentCanCancel: true, studentCanReschedule: true, minChangeHours: 24 })
 
   useEffect(() => {
-    getAdminSettings().then(s => setAdminSettings(s)).catch(() => {})
+    getAdminSettings().then(s => setAdminSettings(s)).catch(dbFail('bookings:settings2'))
   }, [])
 
   const changeWindowHours = adminSettings.minChangeHours ?? 24
@@ -416,7 +417,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
                     style={{width:'100%',padding:'8px 10px',borderRadius:10,border:'1px solid rgba(99,211,120,0.25)',background:'rgba(99,211,120,0.05)',color:'var(--text)',fontSize:12,fontFamily:'inherit',resize:'none',boxSizing:'border-box',outline:'none',marginBottom:5}}
                   />
                   <div style={{display:'flex',gap:6}}>
-                    <button onClick={()=>{saveStudentNote(user.uid,b.id,noteDraft.trim()).catch(()=>{});setNoteOpenId(null);}} style={{flex:1,padding:'5px 10px',borderRadius:10,border:'none',cursor:'pointer',background:'rgba(99,211,120,0.15)',color:'#63d37b',fontSize:12,fontWeight:700,fontFamily:'inherit'}}>Зберегти</button>
+                    <button onClick={()=>{saveStudentNote(user.uid,b.id,noteDraft.trim()).catch(dbFail('bookings:note', 'Нотатку не збережено'));setNoteOpenId(null);}} style={{flex:1,padding:'5px 10px',borderRadius:10,border:'none',cursor:'pointer',background:'rgba(99,211,120,0.15)',color:'#63d37b',fontSize:12,fontWeight:700,fontFamily:'inherit'}}>Зберегти</button>
                     <button onClick={()=>setNoteOpenId(null)} style={{padding:'5px 10px',borderRadius:10,border:'none',cursor:'pointer',background:'rgba(255,255,255,0.06)',color:'var(--dim)',fontSize:12,fontFamily:'inherit'}}>✕</button>
                   </div>
                 </div>

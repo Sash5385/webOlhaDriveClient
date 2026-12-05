@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ref, push } from 'firebase/database'
 import { db } from '../firebase/config'
 import { registerBackHandler } from '../hooks/useBackButton'
+import { dbFail } from '../errorReporter'
 
 // 3D-тренажер екзаменаційних маршрутів (статичний файл /trainer/index.html у iframe).
 // Тренажер після кожної спроби шле сюди postMessage; зберігаємо в users/{uid}/trainerRuns (лише для авторизованих).
@@ -45,7 +46,7 @@ export default function Trainer({ user }) {
         })) : [],
         at: Date.now(),
       }
-      push(ref(db, `users/${user.uid}/trainerRuns`), run).catch(() => {})
+      push(ref(db, `users/${user.uid}/trainerRuns`), run).catch(dbFail('trainer:run', 'Результат тренування не збережено'))
     }
     window.addEventListener('message', onMsg)
     return () => window.removeEventListener('message', onMsg)

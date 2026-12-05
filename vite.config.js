@@ -4,6 +4,16 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+// Термінове оновлення: у src/version.js рядок `export const APP_CRITICAL = true` —
+// клієнти перезавантажаться одразу (з анімацією), а не тихо при згортанні.
+function readCritical() {
+  try {
+    return /APP_CRITICAL\s*=\s*true/.test(readFileSync(resolve(__dirname, 'src/version.js'), 'utf8'))
+  } catch {
+    return false
+  }
+}
+
 // Single source of truth for the app version (src/version.js)
 function readVersion() {
   try {
@@ -32,42 +42,40 @@ function versionGuard() {
       try { overlayJs = readFileSync(resolve(__dirname, 'src/updateOverlay.inline.js'), 'utf8') } catch { overlayJs = '' }
     },
     transformIndexHtml(html) {
-      const guard =
-        '<script>(function(){var B=' + JSON.stringify(version) + ';' +
-        'function check(){try{fetch("/version.json?_="+Date.now(),{cache:"no-store"})' +
-        '.then(function(r){return r.json()}).then(function(d){' +
-        'if(d&&d.version&&d.version!==B){' +
-        'var k="vreset_"+d.version;if(sessionStorage.getItem(k))return;' +
-        'sessionStorage.setItem(k,"1");' +
-        // Повноекранна анімація оновлення (src/updateOverlay.inline.js): крутиться паралельно зі
-        // справжнім скиданням SW/кешів, а перезавантаження — після її кінця (anim).
-        'var ov=window.__updOverlay;var anim=ov?ov.show(d.version):Promise.resolve();' +
-        'function rl(){location.reload()}' +
-        // Якщо unregister/caches.delete зависне — все одно завершуємо оновлення через 2.5с.
-        'var done_=false;function done(){if(done_)return;done_=true;anim.then(rl,rl)}' +
-        'setTimeout(done,2500);' +
-        'if("serviceWorker"in navigator){' +
-        'navigator.serviceWorker.getRegistrations().then(function(rs){' +
-        'return Promise.all(rs.map(function(r){return r.unregister()}))})' +
-        '.then(function(){return window.caches?caches.keys().then(function(ks){' +
-        'return Promise.all(ks.map(function(x){return caches.delete(x)}))}):null})' +
-        '.then(done).catch(done)}else{done()}' +
-        '}else if("serviceWorker"in navigator){' +
-        // Версія збігається, але SW міг зачерствіти на старій сесії (PWA роками
-        // не закривалась) — активно проганяємо перевірку оновлення SW-файлу,
-        // а не чекаємо пасивного таймера браузера (до 24г).
-        'navigator.serviceWorker.getRegistration().then(function(r){r&&r.update()}).catch(function(){})' +
-        '}}).catch(function(){})}catch(e){}}' +
-        'check();setInterval(check,45000);' +
-        'document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")check()});' +
-        // Якщо новий SW перехопив контроль (skipWaiting+clientsClaim) — перезавантажуємо,
-        // щоб одразу побачити свіжий контент замість застряглого старого бандла.
-        // Анімацію показуємо лише коли сторінку вже контролював SW (справжнє оновлення), а не при
-        // першій установці SW — там, як і раніше, просто перезавантаження.
-        'if("serviceWorker"in navigator){var hadCtl=!!navigator.serviceWorker.controller;' +
-        'navigator.serviceWorker.addEventListener("controllerchange",function(){var o=window.__updOverlay;' +
-        'function rl(){location.reload()}if(hadCtl&&o){o.show().then(rl,rl)}else{rl()}})}' +
-        '})();</script>'
+      // Тихе оновлення (v05.12): нова версія застосовується, коли застосунок згорнуто/екран
+      // погас (або в перші 5с після запуску) — без анімації й без втрати введеного. Після
+      // перезавантаження — підпис «Оновлено до vX» на 2с. Термінове оновлення (APP_CRITICAL
+      // у src/version.js → version.json.critical) — одразу, з анімацією, як раніше.
+      const guardJs = String.raw`(function(){
+var B=__VER__,t0=Date.now(),pending=null,applying=false;
+function key(v){return "vreset_"+v}
+function toast(){try{var v=sessionStorage.getItem("upd_done");if(!v||v!==B)return;sessionStorage.removeItem("upd_done");
+var show=function(){var el=document.createElement("div");el.textContent="Оновлено до "+B;
+el.style.cssText="position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483000;background:rgba(20,22,28,.92);color:#fff;font:600 13px/1.2 system-ui,sans-serif;padding:8px 14px;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.35);pointer-events:none;opacity:0;transition:opacity .3s";
+document.body.appendChild(el);setTimeout(function(){el.style.opacity="1"},30);setTimeout(function(){el.style.opacity="0";setTimeout(function(){el.remove()},400)},2000)};
+if(document.body)show();else document.addEventListener("DOMContentLoaded",show)}catch(e){}}
+function apply(v,loud){if(applying)return;
+try{var last=+(sessionStorage.getItem(key(v))||0);if(Date.now()-last<60000)return;sessionStorage.setItem(key(v),String(Date.now()));sessionStorage.setItem("upd_done",v)}catch(e){}
+applying=true;var ov=loud&&window.__updOverlay;var anim=ov?ov.show(v):Promise.resolve();
+function rl(){location.reload()}var d_=false;function done(){if(d_)return;d_=true;anim.then(rl,rl)}
+setTimeout(done,2500);
+if("serviceWorker"in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))})
+.then(function(){return window.caches?caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}):null}).then(done).catch(done)}else{done()}}
+function check(){try{fetch("/version.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){
+if(d&&d.version&&d.version!==B){
+if(d.critical)apply(d.version,true);
+else if(document.visibilityState==="hidden"||Date.now()-t0<5000)apply(d.version,false);
+else pending=d.version}
+else if("serviceWorker"in navigator){navigator.serviceWorker.getRegistration().then(function(r){r&&r.update()}).catch(function(){})}
+}).catch(function(){})}catch(e){}}
+check();setInterval(check,45000);
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){if(pending)apply(pending,false)}else check()});
+if("serviceWorker"in navigator){var hadCtl=!!navigator.serviceWorker.controller;
+navigator.serviceWorker.addEventListener("controllerchange",function(){var o=window.__updOverlay;
+function rl(){location.reload()}if(hadCtl&&o&&document.visibilityState==="visible"){o.show().then(rl,rl)}else{rl()}})}
+toast();
+})();`
+      const guard = '<script>' + guardJs.replace('__VER__', JSON.stringify(version)) + '</script>'
       // Функція-замінник, а не рядок: у коді анімації може бути "$", який replace трактує спеціально.
       return html.replace('</head>', () => (overlayJs ? '<script>' + overlayJs + '</script>' : '') + guard + '</head>')
     },
@@ -75,13 +83,26 @@ function versionGuard() {
       this.emitFile({
         type: 'asset',
         fileName: 'version.json',
-        source: JSON.stringify({ version })
+        source: JSON.stringify({ version, ...(readCritical() && { critical: true }) })
       })
     }
   }
 }
 
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      output: {
+        // Бібліотеки — окремими файлами: вони майже не змінюються між деплоями,
+        // тож браузер бере їх з кешу (див. headers /assets/** у firebase.json)
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (id.includes('/firebase/') || id.includes('/@firebase/')) return 'firebase'
+          if (/\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id)) return 'react'
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     versionGuard(),
