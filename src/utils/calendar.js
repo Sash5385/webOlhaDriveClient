@@ -2,8 +2,11 @@ function fmt(date, time, durationHours) {
   const [y, mo, d] = date.split('-')
   const [h, m] = time.split(':').map(Number)
   const startStr = `${y}${mo}${d}T${String(h).padStart(2,'0')}${String(m || 0).padStart(2,'0')}00`
-  const endMin = h * 60 + (m || 0) + durationHours * 60
-  const endStr = `${y}${mo}${d}T${String(Math.floor(endMin / 60)).padStart(2,'0')}${String(endMin % 60).padStart(2,'0')}00`
+  // Кінець через Date (UTC як «календар без зсуву»): урок, що закінчується після опівночі,
+  // переходить на наступну дату замість невалідної години "24"/"25"; дробові години округлюються до хвилини.
+  const end = new Date(Date.UTC(+y, +mo - 1, +d, h, (m || 0) + Math.round((Number(durationHours) || 1) * 60)))
+  const p2 = n => String(n).padStart(2, '0')
+  const endStr = `${end.getUTCFullYear()}${p2(end.getUTCMonth() + 1)}${p2(end.getUTCDate())}T${p2(end.getUTCHours())}${p2(end.getUTCMinutes())}00`
   return { startStr, endStr }
 }
 
