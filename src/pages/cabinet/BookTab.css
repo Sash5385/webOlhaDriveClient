@@ -485,6 +485,9 @@
   align-items: center;
   justify-content: flex-start;
   padding: 16px;
+  /* iPhone: виріз/Dynamic Island зверху і home-індикатор знизу */
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -492,6 +495,7 @@
 .dialog-backdrop.show { display: flex; }
 
 .dialog {
+  position: relative;
   width: 100%;
   max-width: 480px;
   margin: auto 0;
@@ -505,6 +509,25 @@
 @keyframes slide-up {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
+}
+
+.dialog-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(239,68,68,0.18);
+  color: #ef4444;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
 }
 
 .dialog-handle {

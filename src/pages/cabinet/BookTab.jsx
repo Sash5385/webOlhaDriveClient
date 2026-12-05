@@ -3,6 +3,7 @@ import { subscribeSlotsForDate, createBooking, joinQueue, leaveQueue, subscribeQ
 import { getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, parseYMD } from '../../utils/date'
 import { getInitials, pluralize } from '../../utils/format'
 import { useToast } from '../../hooks/useToast'
+import { useBackClose } from '../../hooks/useBackButton'
 import './BookTab.css'
 import { dbFail } from '../../errorReporter'
 
@@ -104,6 +105,9 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
   const [dialogSlot, setDialogSlot] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [successData, setSuccessData] = useState(null) // {type:'booking'|'queue', date, time, service, duration}
+  // «Назад» закриває діалоги замість переходу на іншу сторінку
+  useBackClose(!!dialogSlot, () => setDialogSlot(null))
+  useBackClose(!!successData, () => setSuccessData(null))
   const [studentNote, setStudentNote] = useState("")
 
   useEffect(() => {
@@ -971,6 +975,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
       {successData && (
         <div className="dialog-backdrop show" onClick={e => e.target.classList.contains('dialog-backdrop') && setSuccessData(null)}>
           <div className="dialog">
+            <button className="dialog-x" onClick={() => setSuccessData(null)} aria-label="Закрити">✕</button>
             <div className="dialog-handle"></div>
             <div className="dialog-icon" style={{
               background: successData.type === 'booking'
@@ -1043,6 +1048,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
       {dialogSlot && (
         <div className="dialog-backdrop show" onClick={(e) => e.target.classList.contains('dialog-backdrop') && setDialogSlot(null)}>
           <div className="dialog">
+            <button className="dialog-x" onClick={() => setDialogSlot(null)} aria-label="Закрити">✕</button>
             <div className="dialog-handle"></div>
             <div className="dialog-icon">{dialogSlot.vipOnly ? '👑' : '⏰'}</div>
             <div className="dialog-title">{dialogSlot.vipOnly ? 'VIP черга' : 'Стати в чергу?'}</div>

@@ -201,6 +201,7 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
     <div className="dialog-backdrop show" onClick={e => e.target.classList.contains('dialog-backdrop') && onClose()} ref={el => el && (el.scrollTop = 0)}>
       {ModalToastEl}
       <div className="dialog">
+        <button className="dialog-x" onClick={onClose} aria-label="Закрити">✕</button>
         <div className="dialog-handle" />
         <div className="dialog-title" style={{ fontSize: 16, marginBottom: 4 }}>📅 Перенести урок</div>
         <div style={{ fontSize: 12, color: 'var(--dim)', marginBottom: 14, textAlign: 'center' }}>
@@ -523,7 +524,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
 
       {toast && (
         <div style={{
-          position:'fixed', bottom:90, left:'50%', transform:'translateX(-50%)',
+          position:'fixed', bottom:'calc(90px + env(safe-area-inset-bottom, 0px))', left:'50%', transform:'translateX(-50%)',
           background:'var(--surface)', color: toast.type === 'error' ? 'var(--accent)' : 'var(--green)',
           padding:'11px 18px', borderRadius:12, fontSize:13, fontWeight:600,
           boxShadow:'var(--shadow)', zIndex:9999, maxWidth:340, width:'calc(100% - 32px)',

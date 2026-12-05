@@ -32,6 +32,7 @@ export default function ReviewModal({ user, profile, booking, onClose, onDone })
   return createPortal(
     <div className="dialog-backdrop show" onClick={e => e.target.classList.contains('dialog-backdrop') && onClose()}>
       <div className="dialog">
+        <button className="dialog-x" onClick={onClose} disabled={saving} aria-label="Закрити">✕</button>
         <div className="dialog-handle" />
         <div className="dialog-icon">⭐</div>
         <div className="dialog-title">Як пройшов урок?</div>

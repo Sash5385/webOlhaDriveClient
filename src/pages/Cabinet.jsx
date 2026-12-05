@@ -421,11 +421,14 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
             }}
           >
             <div style={{
+              position:'relative', cursor:'default',
               width:'100%', maxWidth:480,
               background:'linear-gradient(180deg,var(--surface),var(--bg))',
-              borderRadius:'24px 24px 0 0', padding:'20px 18px 40px',
+              borderRadius:'24px 24px 0 0', padding:'20px 18px calc(40px + env(safe-area-inset-bottom, 0px))',
               boxShadow:'0 -8px 40px rgba(0,0,0,0.5)',
             }}>
+              {/* ✕ лише закриває шторку — слот лишається зарезервованим до таймауту */}
+              <button className="dialog-x" onClick={() => setSelectedOffer(null)} aria-label="Закрити">✕</button>
               <div style={{width:36,height:4,borderRadius:2,background:'rgba(255,255,255,0.12)',margin:'0 auto 20px'}}/>
               <div style={{
                 width:64, height:64, borderRadius:20, margin:'0 auto 16px',
