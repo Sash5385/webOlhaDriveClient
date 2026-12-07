@@ -1,0 +1,34 @@
+name: E2E
+
+# Браузерні тести (Playwright + емулятор Realtime Database з РЕАЛЬНИМИ правилами; Firebase Auth мокається).
+# Блокують деплой: deploy.yml викликає цей workflow (workflow_call) перед викладкою.
+on:
+  pull_request: {}
+  workflow_dispatch: {}
+  workflow_call: {}
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04  # Playwright ще не підтримує ubuntu-latest (26.04)
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E (запис, скасування, перенесення, черга)
+        run: npm run test:e2e

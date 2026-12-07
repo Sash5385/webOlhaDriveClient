@@ -1,0 +1,346 @@
+{
+  "rules": {
+    "system": {
+      "backup": {
+        ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+        ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+      },
+      "errorLog": {
+        ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+        ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+      }
+    },
+    "admins": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "admin": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "admin_settings": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "admin_data": {
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      "services": {
+        ".read": "auth != null"
+      },
+      "$other": {
+        ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+      }
+    },
+    "timeslots": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      "$date": {
+        "$slotId": {
+          ".write": "auth != null && (auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || ((data.exists() || (newData.child('available').val() === false && newData.child('phantom').val() === true)) && (newData.exists() || data.child('phantom').val() === true) && (data.child('available').val() !== false || data.child('bookedBy').val() === auth.uid) && (!newData.exists() || (newData.child('available').val() === false ? newData.child('bookedBy').val() === auth.uid : !newData.child('bookedBy').exists())) && (!data.child('reservedFor').exists() || data.child('reservedFor').val() === auth.uid || data.child('reservedUntil').val() < now) && (newData.child('reservedFor').val() === data.child('reservedFor').val() || (data.child('reservedFor').val() === auth.uid && !newData.child('reservedFor').exists())) && (newData.child('reservedUntil').val() === data.child('reservedUntil').val() || (data.child('reservedFor').val() === auth.uid && !newData.child('reservedUntil').exists()))))",
+          "viewing": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid"
+            }
+          },
+          "offeredTo": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && !newData.exists()"
+            }
+          },
+          "vipOnly": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val()"
+          },
+          "adminBlocked": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val()"
+          },
+          "privateOnly": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val()"
+          },
+          "surcharge": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val()"
+          },
+          "fixedPrice": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val()"
+          },
+          "lunchOverride": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val()"
+          },
+          "durMin": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val()"
+          },
+          "personal": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val()"
+          },
+          "available": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.isBoolean()"
+          },
+          "time": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || (newData.isString() && newData.val().matches(/^[0-9][0-9]:[0-9][0-9]$/))"
+          },
+          "phantom": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === true"
+          },
+          "bookingStart": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.isBoolean()"
+          },
+          "bookedBy": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === auth.uid"
+          }
+        }
+      }
+    },
+    "bookings": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92')",
+        ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+        "$bookingId": {
+          ".write": "auth != null && auth.uid === $uid && root.child('users/'+$uid).exists() && (!data.exists() || (newData.exists() && (!data.child('price').exists() || newData.child('price').exists()) && (!data.child('debtAmount').exists() || newData.child('debtAmount').exists()) && (!data.child('manualPrice').exists() || newData.child('manualPrice').exists()) && (!data.child('status').exists() || newData.child('status').exists()) && (!data.child('createdBy').exists() || newData.child('createdBy').exists()) && (!data.child('date').exists() || newData.child('date').exists()) && (!data.child('time').exists() || newData.child('time').exists()) && (!data.child('durationHours').exists() || newData.child('durationHours').exists()) && (!data.child('tag').exists() || newData.child('tag').exists()) && (!data.child('serviceType').exists() || newData.child('serviceType').exists()) && (!data.child('serviceId').exists() || newData.child('serviceId').exists()) && (!data.child('serviceName').exists() || newData.child('serviceName').exists()) && (!data.child('surcharge').exists() || newData.child('surcharge').exists()) && (!data.child('discountAmt').exists() || newData.child('discountAmt').exists()) && (!data.child('studentName').exists() || newData.child('studentName').exists()) && (!data.child('phone').exists() || newData.child('phone').exists()) && (!data.child('createdAt').exists() || newData.child('createdAt').exists()))) && (data.exists() || (newData.child('status').val() === 'pending' && !newData.child('createdBy').exists() && root.child('users/'+$uid+'/blocked').val() !== true))",
+          "$key": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val() || (!data.parent().exists() && ($key === 'id' || $key === 'date' || $key === 'time' || $key === 'serviceType' || $key === 'serviceId' || $key === 'serviceName' || $key === 'price' || $key === 'manualPrice' || $key === 'surcharge' || $key === 'discountAmt' || $key === 'durationHours' || $key === 'studentName' || $key === 'phone' || $key === 'studentNote' || $key === 'rescheduledFrom' || $key === 'createdAt' || ($key === 'status' && newData.val() === 'pending'))) || (data.parent().exists() && ($key === 'studentConfirmed' || $key === 'studentNote' || $key === 'cancelledAt' || ($key === 'reviewed' && newData.val() === true) || ($key === 'cancelledBy' && (newData.val() === 'student' || newData.val() === 'reschedule')) || ($key === 'status' && newData.val() === 'cancelled' && (data.val() === 'pending' || data.val() === 'confirmed'))))"
+          },
+          "date": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val() || (!data.parent().exists() && newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/))"
+          },
+          "time": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val() || (!data.parent().exists() && newData.isString() && newData.val().matches(/^[0-9][0-9]:[0-9][0-9]$/))"
+          },
+          "durationHours": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val() || (!data.parent().exists() && newData.isNumber() && newData.val() > 0 && newData.val() <= 12)"
+          },
+          "price": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val() || (!data.parent().exists() && newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000)"
+          },
+          "manualPrice": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val() || (!data.parent().exists() && newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000)"
+          },
+          "studentNote": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || (newData.isString() && newData.val().length <= 1000)"
+          }
+        }
+      }
+    },
+    "queue": {
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      "$slotKey": {
+        "entries": {
+          ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+          "$uid": {
+            ".write": "auth != null && (auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || (auth.uid === $uid && (!newData.exists() || root.child('users/'+$uid+'/blocked').val() !== true)))",
+            "uid": {
+              ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === $uid"
+            },
+            "status": {
+              ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val() || newData.val() === 'waiting' || newData.val() === 'booked'"
+            },
+            "durationHours": {
+              ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || (newData.isNumber() && newData.val() > 0 && newData.val() <= 12)"
+            },
+            "name": {
+              ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || (newData.isString() && newData.val().length <= 100)"
+            },
+            "phone": {
+              ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || (newData.isString() && newData.val().length <= 30)"
+            },
+            ".read": "auth != null && auth.uid === $uid"
+          }
+        }
+      },
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "queue_counts": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "userQueue": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92')",
+        ".write": "auth != null && (auth.uid === $uid || auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92')"
+      }
+    },
+    "users": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92')",
+        ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+        "profile": {
+          ".write": "auth != null && auth.uid === $uid"
+        },
+        "firstLoginAt": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists()"
+        },
+        "fcmTokens": {
+          ".write": "auth != null && auth.uid === $uid"
+        },
+        "queueOffers": {
+          "$slotKey": {
+            ".write": "auth != null && auth.uid === $uid && !newData.exists()"
+          }
+        },
+        "customPrice": {
+          ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val()"
+        },
+        "trainerRuns": {
+          "$runId": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists()",
+            ".validate": "newData.hasChildren(['route','mode','passed','time','at'])",
+            "route": {
+              ".validate": "newData.val() === 1 || newData.val() === 3 || newData.val() === 4 || newData.val() === 5 || newData.val() === 6 || newData.val() === 7 || newData.val() === 9 || newData.val() === 10 || newData.val() === 12 || newData.val() === 13 || newData.val() === 14 || newData.val() === 15 || newData.val() === 8041.1 || newData.val() === 8041.2 || newData.val() === 8041.3 || newData.val() === 8041.4 || newData.val() === 8041.5"
+            },
+            "mode": {
+              ".validate": "newData.val() === 'learn' || newData.val() === 'exam'"
+            },
+            "passed": {
+              ".validate": "newData.isBoolean()"
+            },
+            "reason": {
+              ".validate": "newData.isString() && newData.val().length <= 160"
+            },
+            "time": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7200"
+            },
+            "minor": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "faults": {
+              "$i": {
+                ".validate": "newData.hasChildren(['code','severity','message','t'])",
+                "code": {
+                  ".validate": "newData.isString() && newData.val().length <= 40"
+                },
+                "severity": {
+                  ".validate": "newData.val() === 'serious' || newData.val() === 'minor'"
+                },
+                "message": {
+                  ".validate": "newData.isString() && newData.val().length <= 120"
+                },
+                "t": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7200"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    },
+    "chats": {
+      "general": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+        "$msgId": {
+          ".write": "auth != null && newData.exists() && (!data.exists() || (data.child('uid').val() === auth.uid && newData.child('ts').val() === data.child('ts').val() && now - data.child('ts').val() < 86400000))",
+          ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || (newData.hasChildren(['uid','text','ts']) && newData.child('uid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 1000 && (!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 100)) && (!newData.child('from').exists() || newData.child('from').val() === 'student') && newData.child('ts').isNumber() && newData.child('ts').val() <= now + 86400000 && newData.child('ts').val() >= now - 86400000)",
+          "$other": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || $other === 'uid' || $other === 'name' || $other === 'from' || $other === 'text' || $other === 'time' || $other === 'ts' || $other === 'editedAt'"
+          }
+        }
+      },
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92')",
+        ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+        "$msgId": {
+          ".write": "auth != null && auth.uid === $uid && newData.exists() && (!data.exists() || (data.child('from').val() === 'student' && newData.child('ts').val() === data.child('ts').val() && now - data.child('ts').val() < 86400000))",
+          ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || (newData.hasChildren(['from','text','ts']) && newData.child('from').val() === 'student' && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 1000 && newData.child('ts').isNumber())",
+          "$other": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || $other === 'from' || $other === 'text' || $other === 'time' || $other === 'ts' || $other === 'editedAt'"
+          }
+        }
+      }
+    },
+    "chatMeta": {
+      "general": {
+        ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+        ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+      },
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92')",
+        ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+        "unreadForStudent": { ".write": "auth != null && auth.uid === $uid", ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.isNumber()" },
+        "unreadForAdmin": { ".write": "auth != null && auth.uid === $uid", ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || (newData.isNumber() && newData.val() >= (data.exists() ? data.val() : 0))" },
+        "lastMsg": { ".write": "auth != null && auth.uid === $uid", ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || (newData.isString() && newData.val().length <= 1000)" },
+        "lastTs": { ".write": "auth != null && auth.uid === $uid", ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.isNumber()" },
+        "studentClearedAt": { ".write": "auth != null && auth.uid === $uid", ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.isNumber()" }
+      }
+    },
+    "notifications": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (auth.uid === $uid || auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92')"
+      }
+    },
+    "settings": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "push_tasks": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "adminPush": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "recentStudents": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "bookings_by_phone": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      "$phone": {
+        ".read": "auth != null && auth.token.phone_number != null && ('+'+$phone) === auth.token.phone_number",
+        ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+      }
+    },
+    "slotBookings": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "pushTemplates": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "pushLog": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "studentTokens": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "dayNotes": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "reviews": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+        "$id": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('users/'+$uid).exists() && root.child('bookings/'+$uid+'/'+newData.child('bookingId').val()).exists() && !root.child('bookings/'+$uid+'/'+newData.child('bookingId').val()+'/reviewed').exists()",
+          ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || (newData.hasChildren(['rating','text','studentName','createdAt','bookingId']) && newData.child('rating').isNumber() && newData.child('rating').val() >= 1 && newData.child('rating').val() <= 5 && newData.child('text').isString() && newData.child('text').val().length <= 500 && newData.child('studentName').isString() && newData.child('studentName').val().length <= 60 && newData.child('bookingId').isString() && newData.child('createdAt').isNumber() && newData.child('createdAt').val() <= now + 86400000 && newData.child('createdAt').val() >= now - 172800000 && (!newData.child('status').exists() || newData.child('status').val() === 'approved'))",
+          "$other": {
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || $other === 'rating' || $other === 'text' || $other === 'studentName' || $other === 'createdAt' || $other === 'bookingId' || $other === 'status'"
+          }
+        }
+      }
+    },
+    "invites": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "license": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    }
+  }
+}

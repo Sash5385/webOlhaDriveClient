@@ -5,7 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 // Лінтер ловить лише реальні помилки (невизначені змінні, порушення правил хуків тощо).
 // Стильові речі — попередження, щоб не блокувати деплой.
 export default [
-  { ignores: ['dist', 'public', 'android', 'ios', 'node_modules'] },
+  { ignores: ['dist', 'dist-e2e', 'public', 'android', 'ios', 'node_modules'] },
   {
     files: ['src/**/*.{js,jsx}', 'tests/**/*.js'],
     languageOptions: {

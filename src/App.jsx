@@ -54,6 +54,13 @@ function InstallBanner() {
     if (eligible) localStorage.setItem('pwa_install_offered', '1')
   }, [eligible])
 
+  // Поки банер видно — кабінет отримує додатковий нижній відступ (Cabinet.css),
+  // щоб банер не перекривав кнопки внизу екрана (напр. «Записатись»).
+  useEffect(() => {
+    document.body.classList.toggle('install-banner-on', !!eligible)
+    return () => document.body.classList.remove('install-banner-on')
+  }, [eligible])
+
   if (!eligible) return null
 
   const handleInstall = async () => {
@@ -63,7 +70,7 @@ function InstallBanner() {
 
   return (
     <div style={{
-      position:'fixed', left:12, right:12, bottom:'calc(env(safe-area-inset-bottom,0px) + 76px)', zIndex:200,
+      position:'fixed', left:12, right:12, bottom:'calc(env(safe-area-inset-bottom,0px) + 76px)', zIndex:55, // над навбаром (50), але ПІД модалками/діалогами — не перекриває їх кнопки
       background:'var(--surface)', border:'1px solid var(--border)', borderRadius:16, padding:'12px 14px',
       boxShadow:'0 10px 30px rgba(0,0,0,0.4)',
       display:'flex', alignItems:'center', gap:10,

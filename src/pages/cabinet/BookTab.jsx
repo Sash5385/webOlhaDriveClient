@@ -756,6 +756,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
             return (
               <button
                 key={i}
+                data-testid={`day-${formatDateYMD(d)}`}
                 className={`cal-day ${disabled ? 'disabled' : ''} ${isToday ? 'today' : ''} ${selected ? 'selected' : ''} ${dayClass}`}
                 onClick={() => { if (!disabled) { setLoading(true); setSelectedDate(d) } }}
                 disabled={disabled}
@@ -800,6 +801,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
                   return (
                     <div key={slot.time} style={{position:'relative'}}>
                       <button
+                        data-testid={`slot-${slot.time}`}
                         className={`slot ${isMyReserved || isMyQueue ? 'my-queue' : isPartOfMyBooking ? 'my-booked' : isUnavailable ? 'taken' : ''} ${isSelected ? 'selected' : ''}`}
                         style={{width:'100%'}}
                         onClick={() => !isMyQueue && !isMyBooked && handleSlotClick(slot)}
@@ -962,7 +964,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
                 boxSizing:'border-box', outline:'none',
               }}
             />
-            <button className="btn-primary" style={{marginTop:10}} onClick={handleBook} disabled={submitting}>
+            <button className="btn-primary" data-testid="book-confirm" style={{marginTop:10}} onClick={handleBook} disabled={submitting}>
               {submitting ? 'Записуємо...' : `✓ Записатись ${dateLabel} о ${timeLabel}${totalPrice ? ` · ${totalPrice}₴` : ''}`}
             </button>
             {/* Запас скролу, щоб кнопку можна було прокрутити вище нижнього navbar */}
@@ -1038,7 +1040,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
               )}
             </div>
             <div className="dialog-actions">
-              <button className="dialog-btn primary" onClick={() => setSuccessData(null)}>Закрити</button>
+              <button className="dialog-btn primary" data-testid="success-close" onClick={() => setSuccessData(null)}>Закрити</button>
             </div>
           </div>
         </div>
@@ -1107,7 +1109,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
             </div>
             <div className="dialog-actions">
               <button className="dialog-btn secondary" onClick={() => setDialogSlot(null)}>Скасувати</button>
-              <button className="dialog-btn primary" onClick={handleJoinQueue} disabled={submitting}>
+              <button className="dialog-btn primary" data-testid="queue-confirm" onClick={handleJoinQueue} disabled={submitting}>
                 {submitting ? '...' : '✓ В чергу'}
               </button>
             </div>
