@@ -124,6 +124,41 @@ const scenarios = {
     check(!(await L.read(`bookings/${L.UID}`)), 'бронь не створено')
     noErrors(errs); await p.close()
   },
+
+  async 'заблокований учень не може записатись'(browser) {
+    const day = await L.seed(); await L.put(`users/${L.UID}/blocked`, true); const errs = []
+    const p = await newPage(browser, errs)
+    await login(p)
+    await pickDay(p, `day-${day}`)
+    const cls = await p.getByTestId('slot-10:00').getAttribute('class')
+    check(/taken/.test(cls), 'вільний слот виглядає зайнятим для заблокованого')
+    await p.getByTestId('slot-10:00').click()              // відкриває діалог черги (учень не бачить причини)
+    await p.getByTestId('queue-confirm').click()
+    await p.waitForTimeout(1500)
+    check(!(await L.read('queue')), 'у чергу нічого не записано')
+    check(!(await L.read(`bookings/${L.UID}`)), 'бронь не створено')
+    const slot = await L.read(`timeslots/${day}/slot1000`)
+    check(slot && slot.available === true && !slot.bookedBy, 'реальний слот лишився вільним')
+    noErrors(errs); await p.close()
+  },
+
+  async 'скасування і перенесення заблоковані в межах minChangeHours'(browser) {
+    await L.seed()
+    // завтра на (поточна година − 1): до уроку < 24 год при minChangeHours=24
+    const h = Math.max(0, new Date().getHours() - 1), time = String(h).padStart(2, '0') + ':00'
+    const date = L.dayPlus(1); const id = await L.seedBooking(date, time); const errs = []
+    const p = await newPage(browser, errs)
+    await login(p); await openBookings(p)
+    const card = p.getByTestId(`booking-${id}`)
+    check(await card.getByTestId('cancel-btn').isDisabled(), 'кнопка «Скасувати» неактивна')
+    check(await card.getByTestId('reschedule-btn').isDisabled(), 'кнопка «Перенести» неактивна')
+    await card.getByTestId('cancel-btn').click({ force: true }).catch(() => {})
+    await p.waitForTimeout(500)
+    check(await p.getByTestId('cancel-yes').count() === 0, 'підтвердження скасування не зʼявилось')
+    check((await L.read(`bookings/${L.UID}/${id}/status`)) === 'pending', 'запис лишився активним')
+    check((await L.read(`timeslots/${date}/slot${time.replace(':', '')}`)).available === false, 'слот лишився зайнятим')
+    noErrors(errs); await p.close()
+  },
 }
 
 ;(async () => {
