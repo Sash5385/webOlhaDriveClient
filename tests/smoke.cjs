@@ -1,5 +1,5 @@
 // Дим-тест у браузері: застосунок монтується під React 19 без помилок консолі.
-// Запуск: npm run build && npx vite preview --port 4173 & node tests/e2e-smoke.cjs
+// Запуск: npm run build && npx vite preview --port 4173 & node tests/smoke.cjs
 const { chromium, devices } = require("playwright");
 (async () => {
   const url = process.env.APP_URL || "http://localhost:4173/";

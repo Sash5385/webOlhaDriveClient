@@ -1,0 +1,35 @@
+name: E2E
+
+# Браузерний тест запису (Playwright + емулятор Realtime Database; Firebase Auth мокається).
+# Не блокує деплой — запускається паралельно на push у main, на PR і вручну.
+on:
+  push:
+    branches:
+      - main
+  pull_request: {}
+  workflow_dispatch: {}
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E (запис на урок)
+        run: npm run test:e2e
