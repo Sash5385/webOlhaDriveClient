@@ -54,6 +54,13 @@ function InstallBanner() {
     if (eligible) localStorage.setItem('pwa_install_offered', '1')
   }, [eligible])
 
+  // Поки банер видно — кабінет отримує додатковий нижній відступ (Cabinet.css),
+  // щоб банер не перекривав кнопки внизу екрана (напр. «Записатись»).
+  useEffect(() => {
+    document.body.classList.toggle('install-banner-on', !!eligible)
+    return () => document.body.classList.remove('install-banner-on')
+  }, [eligible])
+
   if (!eligible) return null
 
   const handleInstall = async () => {

@@ -47,11 +47,15 @@ async function login(p) {
     await p.getByRole('button', { name: String(+day.slice(8)), exact: true }).click()
     await p.getByText('10:00', { exact: false }).first().click()
     await p.waitForTimeout(2500) // банер «Встановіть застосунок» з'являється із затримкою
-    await p.evaluate(() => { // закриваємо банер, щоб не перекривав кнопку
-      const t = [...document.querySelectorAll('div')].filter(e => /Встановіть застосунок/.test(e.innerText) && e.querySelector('button')).pop()
-      t?.querySelector('button')?.click()
+    // Регрес: банер «Встановіть застосунок» не повинен перекривати кнопку запису
+    const covered = await p.evaluate(() => {
+      const btn = [...document.querySelectorAll('button')].find(x => /✓ Записатись/.test(x.innerText))
+      const r = btn.getBoundingClientRect()
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+      return !(top === btn || btn.contains(top))
     })
-    await p.getByText(/✓ Записатись/).click()
+    check(!covered, 'кнопку «Записатись» не перекриває банер/навбар')
+    await p.getByText(/✓ Записатись/).click({ timeout: 5000 })
     await p.waitForSelector('text=Записи', { timeout: 10000 })
     await p.waitForTimeout(1500)
 

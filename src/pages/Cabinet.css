@@ -19,6 +19,11 @@
   padding-bottom: calc(80px + 2 * env(safe-area-inset-bottom));
 }
 
+/* Банер «Встановіть застосунок» (App.jsx) висить над нижньою панеллю — даємо місце під ним */
+body.install-banner-on .cab-content:not(.cab-content--chat) {
+  padding-bottom: calc(160px + 2 * env(safe-area-inset-bottom));
+}
+
 .cab-content--chat {
   overflow: hidden;
   padding: 0;
