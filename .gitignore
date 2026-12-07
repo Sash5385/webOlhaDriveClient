@@ -6,3 +6,4 @@ dist-ssr
 .firebase
 .DS_Store
 dist-e2e
+*-debug.log

@@ -15,15 +15,31 @@ async function mockAuth(page){
     return j({});});
   await page.route(/securetoken\.googleapis\.com/,r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({access_token:idToken(),expires_in:'3600',token_type:'Bearer',refresh_token:'rt',id_token:idToken(),user_id:UID,project_id:'demo-e2e'})}));
 }
+const SLOT_TIMES=['09:00','10:00','11:00','13:00','14:00','15:00','16:00','17:00'];
+const daySlots=()=>Object.fromEntries(SLOT_TIMES.map(t=>[`slot${t.replace(':','')}`,{time:t,available:true}]));
+// Дати тестів: +2 і +3 дні від сьогодні
+const dayPlus=n=>{const t=new Date(); t.setDate(t.getDate()+n); return ymd(t);};
+// Чиста база: розклад, налаштування, послуга, профіль учня. Повертає дату «+2».
 async function seed(){
   await fetch(`${DB}/.json?ns=${NS}`,{method:'DELETE'});
-  const t=new Date(); t.setDate(t.getDate()+2); const d=ymd(t);
-  const slots={}; for(let h=9;h<18;h++){ if(h===12) continue; slots[`slot${String(h).padStart(2,'0')}00`]={time:`${String(h).padStart(2,'0')}:00`,available:true}; }
-  await put('timeslots/'+d,slots);
+  await put('timeslots/'+dayPlus(2),daySlots());
+  await put('timeslots/'+dayPlus(3),daySlots());
   await put('admin_settings',{lunchEnabled:true,lunchStart:12,lunchEnd:13,workStart:9,workEnd:18,interval:60,studentCanCancel:true,studentCanReschedule:true,minChangeHours:24});
   await put('admin_data/services',[{id:'svc1',name:'Урок водіння',type:'private',price:600,duration:60,active:true}]);
   await put('users/'+UID,{profile:{name:'Тест Учень',phone:'+380501112233',email:EMAIL,studentType:'private',experience:'none',termsAccepted:true,createdAt:Date.now()}});
-  return d;
+  return dayPlus(2);
 }
+// Існуючий запис учня + зайнятий ним слот
+async function seedBooking(date,time,id='bk-seed-1'){
+  const k='slot'+time.replace(':','');
+  await put(`bookings/${UID}/${id}`,{id,date,time,durationHours:1,price:600,serviceId:'svc1',serviceName:'Урок водіння 60 хвилин',serviceType:'private',status:'pending',studentName:'Тест Учень',phone:'+380501112233',createdAt:Date.now()});
+  await put(`timeslots/${date}/${k}`,{time,available:false,bookedBy:UID,bookingStart:true});
+  return id;
+}
+// Слот, зайнятий іншим учнем
+async function seedTakenByOther(date,time){
+  await put(`timeslots/${date}/slot${time.replace(':','')}`,{time,available:false,bookedBy:'other-student',bookingStart:true});
+}
+const read=async p=>(await fetch(`${DB}/${p}.json?ns=${NS}`)).json();
 const launch=()=>chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
-module.exports={launch,chromium,devices,DB,NS,UID,EMAIL,ymd,put,seed,mockAuth};
+module.exports={launch,dayPlus,seedBooking,seedTakenByOther,read,chromium,devices,DB,NS,UID,EMAIL,ymd,put,seed,mockAuth};

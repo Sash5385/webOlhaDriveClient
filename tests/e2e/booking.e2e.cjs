@@ -1,4 +1,4 @@
-// E2E: вхід (Email, мок Auth) → вибір дати/часу → запис → перевірка в базі (емулятор RTDB).
+// E2E учня (Chromium iPhone + емулятор RTDB, Auth мокається): запис, скасування, перенесення, черга.
 // Запускається з run.cjs всередині `firebase emulators:exec`.
 const { spawn } = require('child_process')
 const path = require('path')
@@ -8,17 +8,19 @@ const PORT = 4174
 const URL = `http://localhost:${PORT}`
 const fail = []
 const check = (ok, msg) => { console.log((ok ? '  ✓ ' : '  ✗ ') + msg); if (!ok) fail.push(msg) }
+const noise = /TUNNEL|reCAPTCHA|Failed to load resource|ServiceWorker|google/i
 
 async function waitFor(url, ms = 20000) {
   const t0 = Date.now()
   while (Date.now() - t0 < ms) { try { if ((await fetch(url)).ok) return } catch { /* ще не піднявся */ } await new Promise(r => setTimeout(r, 300)) }
   throw new Error('preview не піднявся')
 }
-const noise = /TUNNEL|reCAPTCHA|Failed to load resource|ServiceWorker|google/i
 
-async function newPage(browser, errs) {
+// withBanner=false — банер «Встановіть застосунок» вимкнено (не заважає кліках у списку записів)
+async function newPage(browser, errs, { withBanner = false } = {}) {
   const p = await browser.newPage({ ...L.devices['iPhone 15 Pro Max'] })
   await L.mockAuth(p)
+  if (!withBanner) await p.addInitScript(() => localStorage.setItem('pwa_install_offered', '1'))
   p.on('pageerror', e => { if (!noise.test(e.message)) errs.push('pageerror: ' + e.message) })
   p.on('console', m => { if (m.type() === 'error' && !noise.test(m.text())) errs.push('console: ' + m.text().slice(0, 200)) })
   return p
@@ -31,52 +33,111 @@ async function login(p) {
   await p.getByText('Увійти →').click()
   await p.waitForURL(/cabinet/, { timeout: 15000 })
 }
+// Гортає календар вперед, поки не зʼявиться день (якщо «+2/+3 дні» вже в наступному місяці)
+async function pickDay(p, testid) {
+  for (let i = 0; i < 2 && !(await p.getByTestId(testid).count()); i++) await p.locator('.cal-nav-btn').last().click()
+  await p.getByTestId(testid).click()
+}
+const openBookings = async p => { await p.locator('.botnav-btn', { hasText: 'Записи' }).click(); await p.waitForSelector('.booking-card', { timeout: 10000 }) }
+const noErrors = errs => check(errs.length === 0, 'немає помилок у консолі' + (errs.length ? ': ' + errs.join(' | ') : ''))
+
+const scenarios = {
+  async 'запис на урок'(browser) {
+    const day = await L.seed(); const errs = []
+    const p = await newPage(browser, errs, { withBanner: true })
+    await login(p)
+    check(/cabinet/.test(p.url()), 'після входу відкрито кабінет')
+    await pickDay(p, `day-${day}`)
+    await p.getByTestId('slot-10:00').click()
+    await p.waitForTimeout(2500) // банер «Встановіть застосунок» з'являється із затримкою
+    // Регрес: банер не повинен перекривати кнопку запису
+    const covered = await p.evaluate(() => {
+      const btn = document.querySelector('[data-testid=book-confirm]'); const r = btn.getBoundingClientRect()
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+      return !(top === btn || btn.contains(top))
+    })
+    check(!covered, 'кнопку «Записатись» не перекриває банер/навбар')
+    await p.getByTestId('book-confirm').click({ timeout: 5000 })
+    await p.waitForSelector('[data-testid=success-close]', { timeout: 10000 })
+    const list = Object.values((await L.read(`bookings/${L.UID}`)) || {})
+    check(list.length === 1, 'у базі створено рівно 1 запис')
+    const b = list[0] || {}
+    check(b.date === day && b.time === '10:00', `запис на ${day} 10:00`)
+    check(b.status === 'pending' && b.price === 600, 'статус pending, ціна 600')
+    check(b.studentName === 'Тест Учень', 'імʼя учня з профілю')
+    const slot = await L.read(`timeslots/${day}/slot1000`)
+    check(slot && slot.available === false && slot.bookedBy === L.UID, 'слот 10:00 зайнято цим учнем')
+    check((await L.read(`timeslots/${day}/slot1100`)).available === true, 'сусідній слот 11:00 лишився вільним')
+    noErrors(errs); await p.close()
+  },
+
+  async 'скасування запису'(browser) {
+    const day = await L.seed(); const id = await L.seedBooking(day, '10:00'); const errs = []
+    const p = await newPage(browser, errs)
+    await login(p); await openBookings(p)
+    const card = p.getByTestId(`booking-${id}`)
+    await card.getByTestId('cancel-btn').click()          // перший клік — запит підтвердження
+    check((await L.read(`bookings/${L.UID}/${id}/status`)) === 'pending', 'до підтвердження запис не скасовано')
+    await card.getByTestId('cancel-yes').click()
+    await p.waitForFunction(() => document.querySelector('.booking-card')?.dataset.status === 'cancelled' || !document.querySelector('[data-testid=cancel-btn]'), null, { timeout: 10000 })
+    const b = await L.read(`bookings/${L.UID}/${id}`)
+    check(b.status === 'cancelled' && b.cancelledBy === 'student', 'статус cancelled, cancelledBy=student')
+    const slot = await L.read(`timeslots/${day}/slot1000`)
+    check(slot && slot.available === true && !slot.bookedBy, 'слот 10:00 знову вільний')
+    noErrors(errs); await p.close()
+  },
+
+  async 'перенесення запису'(browser) {
+    const day = await L.seed(); const day2 = L.dayPlus(3); const id = await L.seedBooking(day, '10:00'); const errs = []
+    const p = await newPage(browser, errs)
+    await login(p); await openBookings(p)
+    await p.getByTestId(`booking-${id}`).getByTestId('reschedule-btn').click()
+    await pickDay(p, `rs-day-${day2}`)
+    await p.getByTestId('rs-slot-14:00').click()
+    await p.getByTestId('reschedule-confirm').click()
+    await p.waitForSelector('[data-testid=reschedule-confirm]', { state: 'detached', timeout: 10000 })
+    await p.waitForTimeout(800)
+    const all = Object.values((await L.read(`bookings/${L.UID}`)) || {})
+    const old = all.find(b => b.id === id), nw = all.find(b => b.id !== id)
+    check(all.length === 2, 'є стара та нова записи')
+    check(old && old.status === 'cancelled' && old.cancelledBy === 'reschedule', 'стару скасовано з cancelledBy=reschedule')
+    check(nw && nw.date === day2 && nw.time === '14:00' && nw.status !== 'cancelled', `нова запис на ${day2} 14:00`)
+    check((await L.read(`timeslots/${day}/slot1000`)).available === true, 'старий слот 10:00 звільнено')
+    const ns = await L.read(`timeslots/${day2}/slot1400`)
+    check(ns && ns.available === false && ns.bookedBy === L.UID, 'новий слот 14:00 зайнято')
+    noErrors(errs); await p.close()
+  },
+
+  async 'черга на зайняте місце'(browser) {
+    const day = await L.seed(); await L.seedTakenByOther(day, '14:00'); const errs = []
+    const p = await newPage(browser, errs)
+    await login(p)
+    await pickDay(p, `day-${day}`)
+    await p.getByTestId('slot-14:00').click()
+    await p.getByTestId('queue-confirm').click()
+    await p.waitForSelector('[data-testid=success-close]', { timeout: 10000 })
+    const entry = await L.read(`queue/${day}_14:00/entries/${L.UID}`)
+    check(entry && entry.status === 'waiting' && entry.uid === L.UID, 'запис у черзі зі статусом waiting')
+    check((await L.read(`userQueue/${L.UID}/${day}_14:00`)) === true, 'індекс userQueue виставлено')
+    const slot = await L.read(`timeslots/${day}/slot1400`)
+    check(slot && slot.available === false && slot.bookedBy === 'other-student', 'зайнятий слот лишився за іншим учнем')
+    check(!(await L.read(`bookings/${L.UID}`)), 'бронь не створено')
+    noErrors(errs); await p.close()
+  },
+}
 
 ;(async () => {
   const preview = spawn('npx', ['vite', 'preview', '--outDir', 'dist-e2e', '--port', String(PORT), '--strictPort'], { cwd: path.join(__dirname, '../..'), stdio: 'ignore' })
   const browser = await L.launch()
   try {
     await waitFor(URL)
-    const day = await L.seed()
-    const errs = []
-
-    console.log('Сценарій: запис на урок')
-    const p = await newPage(browser, errs)
-    await login(p)
-    check(/cabinet/.test(p.url()), 'після входу відкрито кабінет')
-    await p.getByRole('button', { name: String(+day.slice(8)), exact: true }).click()
-    await p.getByText('10:00', { exact: false }).first().click()
-    await p.waitForTimeout(2500) // банер «Встановіть застосунок» з'являється із затримкою
-    // Регрес: банер «Встановіть застосунок» не повинен перекривати кнопку запису
-    const covered = await p.evaluate(() => {
-      const btn = [...document.querySelectorAll('button')].find(x => /✓ Записатись/.test(x.innerText))
-      const r = btn.getBoundingClientRect()
-      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-      return !(top === btn || btn.contains(top))
-    })
-    check(!covered, 'кнопку «Записатись» не перекриває банер/навбар')
-    await p.getByText(/✓ Записатись/).click({ timeout: 5000 })
-    await p.waitForSelector('text=Записи', { timeout: 10000 })
-    await p.waitForTimeout(1500)
-
-    const bookings = await (await fetch(`${L.DB}/bookings/${L.UID}.json?ns=${L.NS}`)).json()
-    const list = Object.values(bookings || {})
-    check(list.length === 1, 'у базі створено рівно 1 запис')
-    const b = list[0] || {}
-    check(b.date === day && b.time === '10:00', `запис на ${day} 10:00`)
-    check(b.status === 'pending' && b.price === 600, 'статус pending, ціна 600')
-    check(b.studentName === 'Тест Учень', 'імʼя учня з профілю')
-    const slot = await (await fetch(`${L.DB}/timeslots/${day}/slot1000.json?ns=${L.NS}`)).json()
-    check(slot && slot.available === false && slot.bookedBy === L.UID, 'слот 10:00 зайнято цим учнем')
-    const other = await (await fetch(`${L.DB}/timeslots/${day}/slot1100.json?ns=${L.NS}`)).json()
-    check(other && other.available === true, 'сусідній слот 11:00 лишився вільним')
-    check(errs.length === 0, 'немає помилок у консолі' + (errs.length ? ': ' + errs.join(' | ') : ''))
-    await p.close()
-  } catch (e) {
-    fail.push('виняток: ' + e.message); console.error(e)
-  } finally {
-    await browser.close(); preview.kill()
-  }
+    const only = process.env.E2E_ONLY
+    for (const [name, fn] of Object.entries(scenarios)) {
+      if (only && !name.includes(only)) continue
+      console.log('Сценарій: ' + name)
+      try { await fn(browser) } catch (e) { fail.push(name + ': ' + e.message.split('\n')[0]); console.error('  ✗ виняток:', e.message.split('\n').slice(0, 3).join(' | ')) }
+    }
+  } finally { await browser.close(); preview.kill() }
   if (fail.length) { console.error(`\nПровалено: ${fail.length}`); process.exit(1) }
   console.log('\nE2E: усе ок')
 })()
