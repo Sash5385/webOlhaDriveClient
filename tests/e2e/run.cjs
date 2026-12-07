@@ -8,6 +8,11 @@ const root = path.join(__dirname, '../..')
 const env = { ...process.env,
   VITE_FIREBASE_DATABASE_URL: 'http://127.0.0.1:9000/?ns=demo-e2e-default-rtdb',
   VITE_FIREBASE_PROJECT_ID: 'demo-e2e', VITE_FIREBASE_API_KEY: 'fake-api-key' }
+// Правила БД — копія з адмін-репозиторію. Якщо поруч лежить webOlhaDrive і копія застаріла — попереджаємо.
+const fs = require('fs')
+const adminRules = path.join(root, '../webOlhaDrive/database.rules.json')
+if (fs.existsSync(adminRules) && fs.readFileSync(adminRules, 'utf8') !== fs.readFileSync(path.join(__dirname, 'database.rules.json'), 'utf8'))
+  console.warn('⚠ tests/e2e/database.rules.json відрізняється від webOlhaDrive/database.rules.json — оновіть копію')
 const run = (cmd, args, opts = {}) => {
   const r = spawnSync(cmd, args, { cwd: root, env, stdio: 'inherit', ...opts })
   if (r.status !== 0) process.exit(r.status || 1)

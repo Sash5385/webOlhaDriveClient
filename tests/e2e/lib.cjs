@@ -2,7 +2,9 @@
 const { chromium, devices } = require('playwright');
 const NS='demo-e2e-default-rtdb', DB='http://127.0.0.1:9000';
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-async function put(path,val){ const r=await fetch(`${DB}/${path}.json?ns=${NS}`,{method:'PUT',body:JSON.stringify(val)}); if(!r.ok) throw new Error('seed '+path+' '+r.status); }
+// Сід/читання — від імені «owner» (емулятор пропускає повз правила БД)
+const OWNER={headers:{Authorization:'Bearer owner'}};
+async function put(path,val){ const r=await fetch(`${DB}/${path}.json?ns=${NS}`,{method:'PUT',body:JSON.stringify(val),...OWNER}); if(!r.ok) throw new Error('seed '+path+' '+r.status); }
 const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
 const UID='e2e-student-1', EMAIL='student@test.local';
 const idToken=()=>`${b64({alg:'none',typ:'JWT'})}.${b64({iss:'https://securetoken.google.com/demo-e2e',aud:'demo-e2e',auth_time:Math.floor(Date.now()/1e3),user_id:UID,sub:UID,iat:Math.floor(Date.now()/1e3),exp:Math.floor(Date.now()/1e3)+3600,firebase:{identities:{email:[EMAIL]},sign_in_provider:'password'}})}.`;
@@ -21,7 +23,7 @@ const daySlots=()=>Object.fromEntries(SLOT_TIMES.map(t=>[`slot${t.replace(':',''
 const dayPlus=n=>{const t=new Date(); t.setDate(t.getDate()+n); return ymd(t);};
 // Чиста база: розклад, налаштування, послуга, профіль учня. Повертає дату «+2».
 async function seed(){
-  await fetch(`${DB}/.json?ns=${NS}`,{method:'DELETE'});
+  await fetch(`${DB}/.json?ns=${NS}`,{method:'DELETE',...OWNER});
   await put('timeslots/'+dayPlus(2),daySlots());
   await put('timeslots/'+dayPlus(3),daySlots());
   await put('admin_settings',{lunchEnabled:true,lunchStart:12,lunchEnd:13,workStart:9,workEnd:18,interval:60,studentCanCancel:true,studentCanReschedule:true,minChangeHours:24});
@@ -40,6 +42,8 @@ async function seedBooking(date,time,id='bk-seed-1'){
 async function seedTakenByOther(date,time){
   await put(`timeslots/${date}/slot${time.replace(':','')}`,{time,available:false,bookedBy:'other-student',bookingStart:true});
 }
-const read=async p=>(await fetch(`${DB}/${p}.json?ns=${NS}`)).json();
+const read=async p=>(await fetch(`${DB}/${p}.json?ns=${NS}`,OWNER)).json();
+// Запит від імені учня (непідписаний JWT — емулятор приймає) для перевірки правил БД
+const readAsStudent=async p=>(await fetch(`${DB}/${p}.json?ns=${NS}&auth=${idToken()}`)).status;
 const launch=()=>chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
-module.exports={launch,dayPlus,seedBooking,seedTakenByOther,read,chromium,devices,DB,NS,UID,EMAIL,ymd,put,seed,mockAuth};
+module.exports={readAsStudent,launch,dayPlus,seedBooking,seedTakenByOther,read,chromium,devices,DB,NS,UID,EMAIL,ymd,put,seed,mockAuth};

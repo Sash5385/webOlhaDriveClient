@@ -1,17 +1,16 @@
 name: E2E
 
-# Браузерний тест запису (Playwright + емулятор Realtime Database; Firebase Auth мокається).
-# Не блокує деплой — запускається паралельно на push у main, на PR і вручну.
+# Браузерні тести (Playwright + емулятор Realtime Database з РЕАЛЬНИМИ правилами; Firebase Auth мокається).
+# Блокують деплой: deploy.yml викликає цей workflow (workflow_call) перед викладкою.
 on:
-  push:
-    branches:
-      - main
   pull_request: {}
   workflow_dispatch: {}
+  workflow_call: {}
 
 jobs:
   e2e:
     runs-on: ubuntu-24.04  # Playwright ще не підтримує ubuntu-latest (26.04)
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -31,5 +30,5 @@ jobs:
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
 
-      - name: E2E (запис на урок)
+      - name: E2E (запис, скасування, перенесення, черга)
         run: npm run test:e2e

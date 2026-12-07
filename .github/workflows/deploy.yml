@@ -4,10 +4,22 @@ on:
   push:
     branches:
       - main
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      skip_e2e:
+        description: 'Аварійний деплой без e2e (лише для термінового хотфіксу)'
+        type: boolean
+        default: false
 
 jobs:
+  e2e:
+    if: ${{ !inputs.skip_e2e }}
+    uses: ./.github/workflows/e2e.yml
+
   deploy:
+    needs: e2e
+    # e2e може бути пропущено (skip_e2e) — тоді деплой іде без нього
+    if: ${{ !cancelled() && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

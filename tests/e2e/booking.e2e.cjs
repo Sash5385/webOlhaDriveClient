@@ -42,6 +42,13 @@ const openBookings = async p => { await p.locator('.botnav-btn', { hasText: 'З�
 const noErrors = errs => check(errs.length === 0, 'немає помилок у консолі' + (errs.length ? ': ' + errs.join(' | ') : ''))
 
 const scenarios = {
+  async 'правила БД діють'() {
+    const day = await L.seed(); await L.seedTakenByOther(day, '14:00')
+    await L.put('bookings/other-student/x1', { id: 'x1', date: day, time: '14:00', status: 'pending' })
+    check(await L.readAsStudent(`bookings/${L.UID}`) === 200, 'учень читає власні записи')
+    check(await L.readAsStudent('bookings/other-student') === 401, 'чужі записи учню недоступні')
+    check(await L.readAsStudent('users') === 401, 'список усіх користувачів недоступний')
+  },
   async 'запис на урок'(browser) {
     const day = await L.seed(); const errs = []
     const p = await newPage(browser, errs, { withBanner: true })
@@ -89,7 +96,7 @@ const scenarios = {
 
   async 'перенесення запису'(browser) {
     const day = await L.seed(); const day2 = L.dayPlus(3); const id = await L.seedBooking(day, '10:00'); const errs = []
-    const p = await newPage(browser, errs)
+    const p = await newPage(browser, errs, { withBanner: true }) // з банером встановлення — як у нового користувача iPhone
     await login(p); await openBookings(p)
     await p.getByTestId(`booking-${id}`).getByTestId('reschedule-btn').click()
     await pickDay(p, `rs-day-${day2}`)
@@ -110,7 +117,7 @@ const scenarios = {
 
   async 'черга на зайняте місце'(browser) {
     const day = await L.seed(); await L.seedTakenByOther(day, '14:00'); const errs = []
-    const p = await newPage(browser, errs)
+    const p = await newPage(browser, errs, { withBanner: true }) // з банером встановлення — як у нового користувача iPhone
     await login(p)
     await pickDay(p, `day-${day}`)
     await p.getByTestId('slot-14:00').click()
