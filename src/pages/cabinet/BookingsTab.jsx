@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useToast } from '../../hooks/useToast'
 import { useBackClose } from '../../hooks/useBackButton'
-import { cancelBooking, createBooking, markSlotsUnavailable, claimSlot, unclaimSlot, saveStudentNote, subscribeSlotsForDate, getAdminSettings, getAdminServices, subscribeMonthAvailability } from '../../firebase/db'
+import { confirmAttendance, cancelBooking, createBooking, markSlotsUnavailable, claimSlot, unclaimSlot, saveStudentNote, subscribeSlotsForDate, getAdminSettings, getAdminServices, subscribeMonthAvailability } from '../../firebase/db'
 import { parseYMD, getMonthShort, getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, formatDateLabel } from '../../utils/date'
 import { googleCalendarLink, downloadICS, onGoogleCalendarClick } from '../../utils/calendar'
 import './BookingsTab.css'
@@ -301,6 +301,23 @@ export default function BookingsTab({ user, profile, bookingsData }) {
   const [showAllCompleted, setShowAllCompleted] = useState(false)
   const [noteOpenId, setNoteOpenId] = useState(null)
   const [noteDraft, setNoteDraft] = useState('')
+  const [confirmingId, setConfirmingId] = useState(null) // запис, присутність на якому саме підтверджується
+
+  // Перехід із push-нагадування (?confirm=<id>) — прокрутити до запису з кнопкою «Підтверджую»
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('confirm')
+    if (!id || !upcoming.some(b => b.id === id)) return
+    const el = document.getElementById(`bk-${id}`)
+    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [upcoming])
+
+  const doConfirm = async (b) => {
+    if (confirmingId) return
+    setConfirmingId(b.id)
+    try { await confirmAttendance(user.uid, b.id); showToast('Дякуємо! Інструктор побачить підтвердження') }
+    catch { showToast('Не вдалося підтвердити', 'error') }
+    finally { setConfirmingId(null) }
+  }
   const [adminSettings, setAdminSettings] = useState({ studentCanCancel: true, studentCanReschedule: true, minChangeHours: 24 })
 
   useEffect(() => {
@@ -353,7 +370,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
       : b.status === 'cancelled' ? 'Скасовано' : 'Очікує'
 
     return (
-      <div key={b.id} className="booking-card" data-testid={`booking-${b.id}`} data-status={b.status} style={isPast ? {opacity:0.6} : {}}>
+      <div key={b.id} id={`bk-${b.id}`} className="booking-card" data-testid={`booking-${b.id}`} data-status={b.status} style={isPast ? {opacity:0.6} : {}}>
         <div className="booking-date">
           <div className="booking-day">{d.getDate()}</div>
           <div className="booking-mon">{getMonthShort(d.getMonth())}</div>
@@ -387,6 +404,13 @@ export default function BookingsTab({ user, profile, bookingsData }) {
               {b.lessonRating >= 1 && <span style={{fontSize:15,letterSpacing:1,color:'#fbbf24'}}>{'★'.repeat(Math.min(5, Math.round(b.lessonRating)))}{'☆'.repeat(5 - Math.min(5, Math.round(b.lessonRating)))}</span>}
               {b.lessonNote && <div>{b.lessonNote}</div>}
             </div>
+          )}
+          {/* Підтвердження присутності — за 48 год до уроку (нагадування за 24 і 2 год ведуть сюди) */}
+          {!isPast && b.status !== 'cancelled' && !b.studentConfirmed && hoursUntilLesson(b) > 0 && hoursUntilLesson(b) <= 48 && (
+            <button data-testid={`confirm-${b.id}`} disabled={confirmingId === b.id} onClick={() => doConfirm(b)}
+              style={{marginTop:6,padding:'9px 14px',borderRadius:10,border:'1px solid rgba(76,175,80,0.5)',background:'rgba(76,175,80,0.14)',color:'var(--text)',fontWeight:700,fontSize:13,cursor:'pointer',fontFamily:'inherit',display:'inline-flex',alignItems:'center',gap:6}}>
+              ✓ {confirmingId === b.id ? 'Підтверджую…' : 'Підтверджую, буду'}
+            </button>
           )}
                     {!isPast && b.status !== 'cancelled' && b.studentConfirmed && (
             <div className="booking-meta" style={{ color: '#4caf50', marginTop: 4 }}>
