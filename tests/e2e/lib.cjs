@@ -46,4 +46,19 @@ const read=async p=>(await fetch(`${DB}/${p}.json?ns=${NS}`,OWNER)).json();
 // Запит від імені учня (непідписаний JWT — емулятор приймає) для перевірки правил БД
 const readAsStudent=async p=>(await fetch(`${DB}/${p}.json?ns=${NS}&auth=${idToken()}`)).status;
 const launch=()=>chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
-module.exports={readAsStudent,launch,dayPlus,seedBooking,seedTakenByOther,read,chromium,devices,DB,NS,UID,EMAIL,ymd,put,seed,mockAuth};
+// Чекати, доки значення в БД задовольнить умову (замість фіксованих пауз); stable — умова має ще триматись N мс
+async function waitDb(p, pred, { timeout = 8000, stable = 0 } = {}) {
+  const t0 = Date.now(); let v
+  while (Date.now() - t0 < timeout) {
+    v = await read(p)
+    if (pred(v)) {
+      if (!stable) return v
+      await new Promise(r => setTimeout(r, stable))
+      v = await read(p)
+      if (pred(v)) return v
+    }
+    await new Promise(r => setTimeout(r, 150))
+  }
+  return v
+}
+module.exports={waitDb,readAsStudent,launch,dayPlus,seedBooking,seedTakenByOther,read,chromium,devices,DB,NS,UID,EMAIL,ymd,put,seed,mockAuth};

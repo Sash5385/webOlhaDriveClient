@@ -34,6 +34,10 @@ async function login(p) {
   await p.waitForURL(/cabinet/, { timeout: 15000 })
 }
 // Гортає календар вперед, поки не зʼявиться день (якщо «+2/+3 дні» вже в наступному місяці)
+// Чекати завершення CSS-анімацій (виїзд шторок/банера) замість фіксованих пауз
+async function settle(p) {
+  await p.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity), null, { timeout: 5000 }).catch(() => {})
+}
 async function pickDay(p, testid) {
   for (let i = 0; i < 2 && !(await p.getByTestId(testid).count()); i++) await p.locator('.cal-nav-btn').last().click()
   await p.getByTestId(testid).click()
@@ -56,7 +60,8 @@ const scenarios = {
     check(/cabinet/.test(p.url()), 'після входу відкрито кабінет')
     await pickDay(p, `day-${day}`)
     await p.getByTestId('slot-10:00').click()
-    await p.waitForTimeout(2500) // банер «Встановіть застосунок» з'являється із затримкою
+    await p.getByText('Встановіть застосунок').waitFor({ timeout: 8000 }) // банер з'являється із затримкою
+    await settle(p)
     // Регрес: банер не повинен перекривати кнопку запису
     const covered = await p.evaluate(() => {
       const btn = document.querySelector('[data-testid=book-confirm]'); const r = btn.getBoundingClientRect()
@@ -103,8 +108,7 @@ const scenarios = {
     await p.getByTestId('rs-slot-14:00').click()
     await p.getByTestId('reschedule-confirm').click()
     await p.waitForSelector('[data-testid=reschedule-confirm]', { state: 'detached', timeout: 10000 })
-    await p.waitForTimeout(800)
-    const all = Object.values((await L.read(`bookings/${L.UID}`)) || {})
+    const all = Object.values((await L.waitDb(`bookings/${L.UID}`, v => v && Object.keys(v).length === 2, { stable: 500 })) || {})
     const old = all.find(b => b.id === id), nw = all.find(b => b.id !== id)
     check(all.length === 2, 'є стара та нова записи')
     check(old && old.status === 'cancelled' && old.cancelledBy === 'reschedule', 'стару скасовано з cancelledBy=reschedule')
@@ -141,8 +145,8 @@ const scenarios = {
     check(/taken/.test(cls), 'вільний слот виглядає зайнятим для заблокованого')
     await p.getByTestId('slot-10:00').click()              // відкриває діалог черги (учень не бачить причини)
     await p.getByTestId('queue-confirm').click()
-    await p.waitForTimeout(1500)
-    check(!(await L.read('queue')), 'у чергу нічого не записано')
+    // негативна перевірка: даємо застосунку час спробувати записати і переконуємось, що нічого не з'явилось
+    check(!(await L.waitDb('queue', v => !v, { stable: 1500 })), 'у чергу нічого не записано')
     check(!(await L.read(`bookings/${L.UID}`)), 'бронь не створено')
     const slot = await L.read(`timeslots/${day}/slot1000`)
     check(slot && slot.available === true && !slot.bookedBy, 'реальний слот лишився вільним')
