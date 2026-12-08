@@ -121,6 +121,13 @@
 }
 .btn-school:active,
 .btn-login:active { transform: scale(0.97); }
+/* iPhone SE / 320px: лого + дві кнопки не влазили — «Увійти» обрізалась */
+@media (max-width: 359px) {
+  .btn-school, .btn-login { padding: 8px 10px; font-size: 11px; letter-spacing: 0; border-radius: 12px; }
+  .topbar-actions { gap: 6px; }
+  .landing-topbar-row .logo { font-size: 15px; gap: 6px; }
+  .landing-topbar-row .logo-icon { width: 30px; height: 30px; }
+}
 
 .btn-school {
   background: linear-gradient(135deg, #22c55e, #16a34a);

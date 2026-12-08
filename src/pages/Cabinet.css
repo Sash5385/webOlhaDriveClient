@@ -209,3 +209,12 @@ body.install-banner-on .cab-content:not(.cab-content--chat) {
 @media (prefers-reduced-motion: reduce) {
   .botnav-fab-glow { animation: none; opacity: 0.5; }
 }
+
+/* iPhone SE / 320px: 8 кнопок по 28px лишали назві ~30px («За…») — компактніші кнопки й відступи */
+@media (max-width: 359px) {
+  .cab-topbar { padding-left: 8px; padding-right: 8px; }
+  .cab-topbar > div:first-child, .cab-actions { gap: 2px !important; }
+  .cab-icon-btn { width: 24px; height: 24px; border-radius: 8px; }
+  .cab-icon-btn svg { width: 15px; height: 15px; }
+  .cab-title { font-size: 12px; padding: 0 4px; }
+}

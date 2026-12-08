@@ -659,9 +659,12 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
     const ms = nextLesson._ts - Date.now()
     const hours = ms / 3600000
     if (hours < 1) return `через ${Math.ceil(ms / 60000)} хв`
-    if (hours < 24) return `сьогодні о ${nextLesson.time}`
-    if (hours < 48) return `завтра о ${nextLesson.time}`
+    // «сьогодні/завтра» — за календарною датою, а не «менше 24 год» (увечері урок о 10:00 — це завтра)
     const d = new Date(nextLesson._ts)
+    const today = new Date(); today.setHours(0, 0, 0, 0)
+    const dayDiff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - today) / 864e5)
+    if (dayDiff === 0) return `сьогодні о ${nextLesson.time}`
+    if (dayDiff === 1) return `завтра о ${nextLesson.time}`
     const DAY = ['нд','пн','вт','ср','чт','пт','сб']
     const MON = ['','Січ','Лют','Бер','Кві','Тра','Чер','Лип','Сер','Вер','Жов','Лис','Гру']
     return `${d.getDate()} ${MON[d.getMonth()+1]}, ${DAY[d.getDay()]} о ${nextLesson.time}`

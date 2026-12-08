@@ -1,4 +1,7 @@
 .auth-page {
+  /* флекс-елемент #root: без min-width:0 ширина = найширший вміст (SMS-екран був 460px на 320px-екрані) */
+  width: 100%;
+  min-width: 0;
   max-width: 480px;
   margin: 0 auto;
   padding: env(safe-area-inset-top, 0px) 20px 40px;
