@@ -1,6 +1,6 @@
 // Аудит верстки клієнта: лендінг, вхід і всі вкладки кабінету × ширини → shots/audit/ (скріншоти, index.html, report.json).
 // Запуск: npm run audit:ui  (збірка проти емулятора + firebase emulators:exec, як e2e).
-// Параметри: AUDIT_WIDTHS=320,390,768  AUDIT_ONLY=<частина назви екрана>  AUDIT_CONTRAST=1
+// Параметри: AUDIT_WIDTHS=430 (iPhone 15 Pro Max; за замовчуванням)  AUDIT_ONLY=<частина назви екрана>  AUDIT_CONTRAST=1
 // Дані — тестові (довге імʼя, довга послуга, примітки), щоб ловити обрізання й переповнення.
 const { spawn } = require('child_process')
 const path = require('path'), fs = require('fs')
@@ -10,7 +10,7 @@ const writeReport = require('./audit-report.cjs')
 
 const ROOT = path.join(__dirname, '../..'), OUT = path.join(ROOT, 'shots/audit')
 const PORT = 4186, URL = `http://localhost:${PORT}`
-const WIDTHS = (process.env.AUDIT_WIDTHS || '320,390,768').split(',').map(Number)
+const WIDTHS = (process.env.AUDIT_WIDTHS || '430').split(',').map(Number)
 const ONLY = process.env.AUDIT_ONLY || '', CONTRAST = process.env.AUDIT_CONTRAST === '1'
 const LONG_SVC = 'Підготовка до іспиту в сервісному центрі МВС (автомат)'
 const report = []
@@ -53,7 +53,7 @@ async function step(tag, fn) {
   try {
     await waitFor(URL); await seedRich()
     for (const w of WIDTHS) {
-      const ctx = await browser.newContext({ viewport: { width: w, height: w >= 700 ? 1024 : 700 }, isMobile: w < 700, hasTouch: true })
+      const ctx = await browser.newContext({ viewport: { width: w, height: w === 430 ? 932 : w >= 700 ? 1024 : 700 }, isMobile: w < 700, hasTouch: true })
       const p = await ctx.newPage(); await L.mockAuth(p)
       await p.addInitScript(() => localStorage.setItem('pwa_install_offered', '1'))
       const pre = `client-${w}`
