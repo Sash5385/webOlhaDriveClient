@@ -7,3 +7,8 @@ dist-ssr
 .DS_Store
 dist-e2e
 *-debug.log
+
+# аудит верстки (npm run audit:ui)
+shots/
+# лог емулятора RTDB (e2e, аудит)
+database-debug.log
