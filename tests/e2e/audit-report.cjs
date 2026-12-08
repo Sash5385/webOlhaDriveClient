@@ -16,5 +16,13 @@ figcaption div{color:#f99;font-size:11px;margin-top:3px}i{color:#fc6;font-style:
   console.log(`\nАудит: ${report.length} екранів → ${dir}/index.html`)
   if (!agg.size) console.log('Проблем не знайдено')
   for (const [k, where] of agg) console.log(`  ✗ ${k}  [${where.join(', ')}]`)
+  // GitHub Actions: підсумок у Summary запуску + попередження на сторінці запуску (деплой не блокує)
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const md = [`### Аудит верстки: ${report.length} екранів, з проблемами: ${report.filter(x => x.issues.length).length}`, '',
+      ...(agg.size ? [...agg].map(([k, where]) => `- ${k} — ${where.join(', ')}`) : ['Проблем не знайдено ✅']),
+      '', 'Скріншоти — артефакт **ui-audit** (відкрити index.html).']
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md.join('\n') + '\n')
+    for (const [k] of agg) console.log(`::warning title=Аудит верстки::${k.replace(/\s+/g, ' ')}`)
+  }
   return agg.size
 }

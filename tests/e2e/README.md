@@ -13,7 +13,7 @@ CHROME_PATH=/шлях/до/chromium npm run test:e2e   # свій Chromium (ло
 ```
 
 Потрібні Java (для емулятора БД) і Chromium для Playwright (`npx playwright install chromium`).
-У CI — `.github/workflows/e2e.yml` (push у main, PR, вручну; деплой не блокує).
+У CI — `.github/workflows/e2e.yml`: **блокує деплой** (`deploy.yml` викликає його перед викладкою; аварійно — ручний запуск Deploy з `skip_e2e`).
 
 ## Як це працює
 

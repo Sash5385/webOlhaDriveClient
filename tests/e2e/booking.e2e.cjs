@@ -39,6 +39,8 @@ async function settle(p) {
   await p.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity), null, { timeout: 5000 }).catch(() => {})
 }
 async function pickDay(p, testid) {
+  // спершу дочекатися календаря, інакше на повільному рендері гортаємо зайве
+  await p.locator(`[data-testid^="${testid.replace(/\d{4}-\d{2}-\d{2}$/, '')}"]`).first().waitFor({ timeout: 10000 })
   for (let i = 0; i < 2 && !(await p.getByTestId(testid).count()); i++) await p.locator('.cal-nav-btn').last().click()
   await p.getByTestId(testid).click()
 }
@@ -91,11 +93,26 @@ const scenarios = {
     await card.getByTestId('cancel-btn').click()          // перший клік — запит підтвердження
     check((await L.read(`bookings/${L.UID}/${id}/status`)) === 'pending', 'до підтвердження запис не скасовано')
     await card.getByTestId('cancel-yes').click()
-    await p.waitForFunction(() => document.querySelector('.booking-card')?.dataset.status === 'cancelled' || !document.querySelector('[data-testid=cancel-btn]'), null, { timeout: 10000 })
-    const b = await L.read(`bookings/${L.UID}/${id}`)
+    const b = (await L.waitDb(`bookings/${L.UID}/${id}`, v => v && v.status === 'cancelled')) || {}
     check(b.status === 'cancelled' && b.cancelledBy === 'student', 'статус cancelled, cancelledBy=student')
     const slot = await L.read(`timeslots/${day}/slot1000`)
     check(slot && slot.available === true && !slot.bookedBy, 'слот 10:00 знову вільний')
+    noErrors(errs); await p.close()
+  },
+
+  async 'підтвердження присутності'(browser) {
+    await L.seed()
+    const near = await L.seedBooking(L.dayPlus(1), '10:00', 'bk-near') // до уроку < 48 год — кнопка є
+    const far = await L.seedBooking(L.dayPlus(3), '10:00', 'bk-far')   // > 48 год — кнопки ще немає
+    const errs = []
+    const p = await newPage(browser, errs)
+    await login(p); await openBookings(p)
+    check(await p.getByTestId(`confirm-${far}`).count() === 0, 'на урок через >48 год кнопки підтвердження ще немає')
+    await p.getByTestId(`confirm-${near}`).click()
+    check((await L.waitDb(`bookings/${L.UID}/${near}/studentConfirmed`, v => v === true)) === true, 'у базі studentConfirmed=true')
+    await p.getByTestId(`booking-${near}`).getByText('Ви підтвердили присутність').waitFor({ timeout: 5000 })
+    check(await p.getByTestId(`confirm-${near}`).count() === 0, 'кнопка зникла, на картці «Ви підтвердили присутність»')
+    check((await L.read(`bookings/${L.UID}/${near}/status`)) === 'pending', 'статус запису не змінився')
     noErrors(errs); await p.close()
   },
 
