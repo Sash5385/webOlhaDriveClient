@@ -371,3 +371,4 @@ npm run type-check
 - Результат: `shots/audit/index.html` (галерея, екрани з проблемами — червоною рамкою) + підсумок у консолі.
 - Локально: `CHROME_PATH=/opt/pw-browsers/chromium npm run audit:ui`. Параметри: `AUDIT_WIDTHS=430` (за замовчуванням), `AUDIT_ONLY=<частина назви екрана>`, `AUDIT_CONTRAST=1` (наближена перевірка контрасту).
 - Перед деплоєм змін інтерфейсу — прогнати на 430 px (`AUDIT_WIDTHS=430`).
+- У CI: workflow «UI audit» після кожного пушу в main (430 px) — підсумок у Summary запуску, скріншоти в артефакті `ui-audit`. Деплой не блокує.

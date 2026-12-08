@@ -1,0 +1,48 @@
+name: UI audit
+
+# Аудит верстки на 430 px (цільовий пристрій — iPhone 15 Pro Max) після кожного пушу в main: обрізаний текст, вихід за екран.
+# Лише попереджає (підсумок у Summary запуску + скріншоти в артефакті ui-audit), деплой НЕ блокує й не затримує.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: {}
+
+concurrency:
+  group: ui-audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04  # Playwright ще не підтримує ubuntu-latest (26.04)
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Аудит верстки (430 px)
+        env:
+          AUDIT_WIDTHS: '430'
+        run: npm run audit:ui
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-audit
+          path: shots/audit
+          retention-days: 7
