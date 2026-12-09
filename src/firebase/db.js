@@ -4,6 +4,7 @@
 import { db, auth } from './config'
 import { restoreRangeUpdates } from '../utils/slotRules'
 import { track } from '../utils/analytics'
+import { guardAction, dbHas } from '../utils/actionGuard'
 
 // в”Ђв”Ђв”Ђ ACCESS CONTROL в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 // Заблокований адміном учень не бачить явного повідомлення про блок —
@@ -179,25 +180,30 @@ export async function createBooking(uid, booking) {
   if (_blocked) throw new Error('Не вдалося виконати запис, спробуйте пізніше')
   const r = push(ref(db, `bookings/${uid}`))
   const clean = Object.fromEntries(Object.entries(booking).filter(([,v]) => v !== undefined))
-  await set(r, {
+  await guardAction('запис на урок', set(r, {
     ...clean,
     id: r.key,
     status: 'pending',
     createdAt: Date.now()
-  })
+  }), dbHas(`bookings/${uid}/${r.key}/status`, v => v === 'pending' || v === 'confirmed'))
   track('booking_created', { service: clean.serviceType || '', value: Number(clean.price) || 0, currency: 'UAH' })
   return r.key
 }
 
 export async function confirmAttendance(uid, bookingId) {
-  await update(ref(db, `bookings/${uid}/${bookingId}`), { studentConfirmed: true })
+  await guardAction('підтвердження присутності', update(ref(db, `bookings/${uid}/${bookingId}`), { studentConfirmed: true }),
+    dbHas(`bookings/${uid}/${bookingId}/studentConfirmed`, v => v === true))
 }
 
 export async function saveStudentNote(uid, bookingId, note) {
   await update(ref(db, `bookings/${uid}/${bookingId}`), { studentNote: note || null })
 }
 
-export async function cancelBooking(uid, bookingId, { isReschedule = false } = {}) {
+export function cancelBooking(uid, bookingId, opts = {}) {
+  return guardAction(opts.isReschedule ? 'перенос (скасування старого)' : 'скасування запису', cancelBookingRaw(uid, bookingId, opts),
+    dbHas(`bookings/${uid}/${bookingId}/status`, v => v == null || v === 'cancelled'))
+}
+async function cancelBookingRaw(uid, bookingId, { isReschedule = false } = {}) {
   const snap = await get(ref(db, `bookings/${uid}/${bookingId}`))
   const booking = snap.val()
   if (!booking) return
@@ -246,7 +252,7 @@ export async function joinQueue(uid, date, time, studentType, durationHours = 1,
   // Паралельно пишемо userQueue/{uid}/{slotKey} — легкий індекс, за яким
   // subscribeUserQueue() дізнається, в яких чергах бере участь цей uid,
   // без повного читання дерева queue (там ПІБ/телефони всіх інших).
-  await update(ref(db, '/'), {
+  await guardAction('черга', update(ref(db, '/'), {
     [`queue/${slotKey}/entries/${uid}`]: {
       uid,
       studentType,
@@ -257,7 +263,7 @@ export async function joinQueue(uid, date, time, studentType, durationHours = 1,
       status: 'waiting'
     },
     [`userQueue/${uid}/${slotKey}`]: true,
-  })
+  }), dbHas(`queue/${slotKey}/entries/${uid}/uid`, v => v === uid))
 }
 
 export async function claimReservedSlot(date, time, uid) {
@@ -273,10 +279,10 @@ export async function claimReservedSlot(date, time, uid) {
 
 export async function leaveQueue(uid, date, time) {
   const slotKey = `${date}_${time}`
-  await update(ref(db, '/'), {
+  await guardAction('вихід з черги', update(ref(db, '/'), {
     [`queue/${slotKey}/entries/${uid}`]: null,
     [`userQueue/${uid}/${slotKey}`]: null,
-  })
+  }), dbHas(`queue/${slotKey}/entries/${uid}`, v => v == null))
 }
 
 // Публічний агрегат черги БЕЗ ПІБ/телефонів: queue_counts/{date}/{time} = { n, at: [addedAt очікуючих] }.
@@ -653,11 +659,11 @@ export async function getCalendarState(uid) {
 export async function requestCalendarToken(reset = false) {
   const u = auth.currentUser
   if (!u) throw new Error('no-auth')
-  const r = await fetch('/api/calendar-link', {
+  const r = await guardAction('посилання на календар', fetch('/api/calendar-link', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await u.getIdToken()}` },
     body: JSON.stringify({ reset }),
-  })
+  }))
   const j = await r.json().catch(() => ({}))
   if (!r.ok || !j.token) throw new Error('calendar-link')
   return j.token

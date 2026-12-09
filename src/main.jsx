@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App.jsx'
 import { initErrorReporter } from './errorReporter.js'
+import { initDeadClickWatch } from './utils/actionGuard.js'
 import { initAnalytics } from './utils/analytics'
 import { applyUiScale, readScale } from './hooks/useTheme'
 import './styles/tokens.css'
@@ -10,6 +11,7 @@ import './styles/global.css'
 import './styles/fog.css'
 
 initErrorReporter()
+initDeadClickWatch() // «натиснув — нічого не сталося» → звіт у «Помилки»
 initAnalytics()
 applyUiScale(readScale()) // масштаб інтерфейсу (Профіль → Розмір інтерфейсу) — до першого рендеру
 

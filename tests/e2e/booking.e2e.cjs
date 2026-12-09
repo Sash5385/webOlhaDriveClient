@@ -45,7 +45,16 @@ async function pickDay(p, testid) {
   await p.getByTestId(testid).click()
 }
 const openBookings = async p => { await p.locator('.botnav-btn', { hasText: 'Записи' }).click(); await p.waitForSelector('.booking-card', { timeout: 10000 }) }
-const noErrors = errs => check(errs.length === 0, 'немає помилок у консолі' + (errs.length ? ': ' + errs.join(' | ') : ''))
+const consoleClean = errs => check(errs.length === 0, 'немає помилок у консолі' + (errs.length ? ': ' + errs.join(' | ') : ''))
+// Плюс автоперевірка дій (utils/actionGuard.js): дочекатися її перевірок і переконатися, що звичайні сценарії
+// не дають ні «мертвих кліків», ні «Виникла помилка»
+async function noErrors(errs, p) {
+  consoleClean(errs)
+  if (!p) return
+  await p.waitForFunction(() => !window.__actionGuardPending, null, { timeout: 15000 }).catch(() => {})
+  const log = await p.evaluate(() => window.__actionGuardLog || []).catch(() => [])
+  check(log.length === 0, 'автоперевірка дій: без тривог' + (log.length ? ': ' + log.map(x => `${x.kind} ${x.text}`).join(' | ') : ''))
+}
 
 const scenarios = {
   async 'правила БД діють'() {
@@ -83,7 +92,7 @@ const scenarios = {
     const slot = await L.read(`timeslots/${day}/slot1000`)
     check(slot && slot.available === false && slot.bookedBy === L.UID, 'слот 10:00 зайнято цим учнем')
     check((await L.read(`timeslots/${day}/slot1100`)).available === true, 'сусідній слот 11:00 лишився вільним')
-    noErrors(errs); await p.close()
+    await noErrors(errs, p); await p.close()
   },
 
   async 'скасування запису'(browser) {
@@ -98,7 +107,7 @@ const scenarios = {
     check(b.status === 'cancelled' && b.cancelledBy === 'student', 'статус cancelled, cancelledBy=student')
     const slot = await L.read(`timeslots/${day}/slot1000`)
     check(slot && slot.available === true && !slot.bookedBy, 'слот 10:00 знову вільний')
-    noErrors(errs); await p.close()
+    await noErrors(errs, p); await p.close()
   },
 
   async 'підтвердження присутності'(browser) {
@@ -114,7 +123,7 @@ const scenarios = {
     await p.getByTestId(`booking-${near}`).getByText('Ви підтвердили присутність').waitFor({ timeout: 5000 })
     check(await p.getByTestId(`confirm-${near}`).count() === 0, 'кнопка зникла, на картці «Ви підтвердили присутність»')
     check((await L.read(`bookings/${L.UID}/${near}/status`)) === 'pending', 'статус запису не змінився')
-    noErrors(errs); await p.close()
+    await noErrors(errs, p); await p.close()
   },
 
   async 'перенесення запису'(browser) {
@@ -143,7 +152,7 @@ const scenarios = {
     check((await L.read(`timeslots/${day}/slot1000`)).available === true, 'старий слот 10:00 звільнено')
     const ns = await L.read(`timeslots/${day2}/slot1400`)
     check(ns && ns.available === false && ns.bookedBy === L.UID, 'новий слот 14:00 зайнято')
-    noErrors(errs); await p.close()
+    await noErrors(errs, p); await p.close()
   },
 
   async 'черга на зайняте місце'(browser) {
@@ -160,7 +169,7 @@ const scenarios = {
     const slot = await L.read(`timeslots/${day}/slot1400`)
     check(slot && slot.available === false && slot.bookedBy === 'other-student', 'зайнятий слот лишився за іншим учнем')
     check(!(await L.read(`bookings/${L.UID}`)), 'бронь не створено')
-    noErrors(errs); await p.close()
+    await noErrors(errs, p); await p.close()
   },
 
   async 'заблокований учень не може записатись'(browser) {
@@ -177,7 +186,7 @@ const scenarios = {
     check(!(await L.read(`bookings/${L.UID}`)), 'бронь не створено')
     const slot = await L.read(`timeslots/${day}/slot1000`)
     check(slot && slot.available === true && !slot.bookedBy, 'реальний слот лишився вільним')
-    noErrors(errs); await p.close()
+    await noErrors(errs, p); await p.close()
   },
 
   async 'скасування і перенесення заблоковані в межах minChangeHours'(browser) {
@@ -195,7 +204,30 @@ const scenarios = {
     check(await p.getByTestId('cancel-yes').count() === 0, 'підтвердження скасування не зʼявилось')
     check((await L.read(`bookings/${L.UID}/${id}/status`)) === 'pending', 'запис лишився активним')
     check((await L.read(`timeslots/${date}/slot${time.replace(':', '')}`)).available === false, 'слот лишився зайнятим')
-    noErrors(errs); await p.close()
+    await noErrors(errs, p); await p.close()
+  },
+
+  // utils/actionGuard.js: «мертвий клік» і «Виникла помилка», коли результату дії немає в базі
+  async 'автоперевірка дій'(browser) {
+    await L.seed()
+    const id = await L.seedBooking(L.dayPlus(1), '10:00', 'bk-guard')
+    const errs = []
+    const p = await newPage(browser, errs)
+    await login(p)
+    await p.evaluate(() => { const b = document.createElement('button'); b.textContent = 'Кнопка-пустушка'; b.style.cssText = 'position:fixed;top:0;left:0;z-index:99999'; document.body.appendChild(b) })
+    await p.getByText('Кнопка-пустушка').click()
+    await p.waitForFunction(() => !window.__actionGuardPending, null, { timeout: 10000 })
+    let log = await p.evaluate(() => window.__actionGuardLog || [])
+    check(log.some(x => x.kind === 'dead' && x.text === 'Кнопка-пустушка'), 'мертвий клік помічено')
+    // Підтвердження присутності: «сервер» одразу відкочує поле — перевірка в базі має підняти тривогу
+    await openBookings(p)
+    await p.getByTestId(`confirm-${id}`).click()
+    for (let i = 0; i < 12; i++) { await L.put(`bookings/${L.UID}/${id}/studentConfirmed`, false); await p.waitForTimeout(150) }
+    await p.waitForFunction(() => !window.__actionGuardPending, null, { timeout: 15000 })
+    log = await p.evaluate(() => window.__actionGuardLog || [])
+    check(log.some(x => x.kind === 'action' && /підтвердження присутності/.test(x.text)), 'дію без результату в базі помічено')
+    check(await p.getByText('Виникла помилка').first().isVisible().catch(() => false), 'користувач бачить «Виникла помилка»')
+    consoleClean(errs); await p.close()
   },
 }
 
