@@ -121,7 +121,16 @@ const scenarios = {
     const p = await newPage(browser, errs, { withBanner: true }) // з банером встановлення — як у нового користувача iPhone
     await login(p); await openBookings(p)
     await p.getByTestId(`booking-${id}`).getByTestId('reschedule-btn').click()
+    check(/Крок 1 з 3/.test(await p.getByTestId('rs-step').innerText()), 'майстер: крок 1 — день')
+    check(await p.getByTestId('reschedule-confirm').count() === 0, 'кнопки «Перенести» ще немає')
     await pickDay(p, `rs-day-${day2}`)
+    check(/Крок 2 з 3/.test(await p.getByTestId('rs-step').innerText()), 'після вибору дня — крок 2 (час)')
+    await p.getByTestId('rs-slot-14:00').click()
+    const sum = await p.getByTestId('rs-summary').innerText()
+    check(/Крок 3 з 3/.test(await p.getByTestId('rs-step').innerText()) && /Було/.test(sum) && /Стане/.test(sum) && sum.includes('10:00') && sum.includes('14:00') && /600 ₴/.test(sum),
+      'крок 3: підсумок «було 10:00 → стане 14:00», ціна 600 ₴')
+    await p.getByTestId('rs-back').click()
+    check(/Крок 2 з 3/.test(await p.getByTestId('rs-step').innerText()), '«Назад» повертає до вибору часу')
     await p.getByTestId('rs-slot-14:00').click()
     await p.getByTestId('reschedule-confirm').click()
     await p.waitForSelector('[data-testid=reschedule-confirm]', { state: 'detached', timeout: 10000 })

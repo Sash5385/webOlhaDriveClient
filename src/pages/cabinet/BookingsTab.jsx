@@ -37,6 +37,8 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
   const [selectedDate, setSelectedDate] = useState(null)
   const [slots, setSlots] = useState({})
   const [selectedTime, setSelectedTime] = useState(null)
+  // Майстер: 1 — день, 2 — час, 3 — підсумок «було → стане» і підтвердження
+  const [step, setStep] = useState(1)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [adminSettings, setAdminSettings] = useState({ lunchEnabled: true, lunchStart: 12, lunchEnd: 13, studentCanReschedule: true, minChangeHours: 24 })
@@ -111,6 +113,37 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
 
   const days = useMemo(() => getMonthGrid(viewMonth.getFullYear(), viewMonth.getMonth()), [viewMonth])
 
+  // Ціна й надбавка для нового часу. vipBlocked — наступна година запису є VIP-слотом (для не-VIP).
+  function calcNewPrice(newDate, time) {
+    const [nh, nm] = time.split(':').map(Number)
+    const newStartMin = nh * 60 + (nm || 0)
+    let newSurcharge = 0, vipBlocked = false
+    for (let i = 0; i < durationHours; i++) {
+      const slotMin = newStartMin + i * 60
+      const key = `slot${String(Math.floor(slotMin / 60)).padStart(2, '0')}${String(slotMin % 60).padStart(2, '0')}`
+      newSurcharge += slots[key]?.surcharge || 0
+      if (i > 0 && !isVipStudent && slots[key]?.vipOnly) vipBlocked = true
+    }
+    // Ціна: якщо є послуга — перераховуємо за її ціною на НОВУ дату (враховує
+    // заплановану зміну ціни, напр. з 1 серпня); інакше — стара ціна + різниця надбавки.
+    // Знижка діє на годину — при 2-годинному записі подвоюється тощо.
+    const discountAmt = (booking.discountAmt || 0) * durationHours
+    const oldSurcharge = booking.surcharge || 0
+    const svc = services.find(s => s.id === booking.serviceId)
+    let newPrice = booking.price
+    if (svc) {
+      // тариф — за годину, тож множимо на тривалість (раніше 2-годинний запис після перенесення коштував як 1 год)
+      newPrice = Math.max(0, Math.round(effectivePrice(svc, newDate) * durationHours) + newSurcharge - discountAmt)
+    } else if (booking.price != null) {
+      // Фіксована знижка вже врахована в booking.price раніше — тут лише
+      // додаємо/віднімаємо різницю надбавки, без повторного застосування знижки.
+      newPrice = Math.max(0, booking.price + (newSurcharge - oldSurcharge))
+    } else if (newSurcharge > 0) {
+      newPrice = Math.max(0, newSurcharge - discountAmt)
+    }
+    return { newPrice, newSurcharge, vipBlocked }
+  }
+
   const handleConfirm = async () => {
     if (!selectedDate || !selectedTime) return
     // Захист від повторного відкриття модалки після того, як вікно переносу
@@ -125,35 +158,11 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
       const newDate = formatDateYMD(selectedDate)
 
       // Перерахунок надбавки за новими слотами + заборона VIP-годин для не-VIP
-      const [nh, nm] = selectedTime.split(':').map(Number)
-      const newStartMin = nh * 60 + (nm || 0)
-      let newSurcharge = 0
-      for (let i = 0; i < durationHours; i++) {
-        const slotMin = newStartMin + i * 60
-        const key = `slot${String(Math.floor(slotMin / 60)).padStart(2, '0')}${String(slotMin % 60).padStart(2, '0')}`
-        newSurcharge += slots[key]?.surcharge || 0
-        if (i > 0 && !isVipStudent && slots[key]?.vipOnly) {
-          showModalToast('Неможливо перенести: наступна година є VIP-слотом')
-          setSaving(false)
-          return
-        }
-      }
-      // Ціна: якщо є послуга — перераховуємо за її ціною на НОВУ дату (враховує
-      // заплановану зміну ціни, напр. з 1 серпня); інакше — стара ціна + різниця надбавки.
-      // Знижка діє на годину — при 2-годинному записі подвоюється тощо.
-      const discountAmt = (booking.discountAmt || 0) * durationHours
-      const oldSurcharge = booking.surcharge || 0
-      const svc = services.find(s => s.id === booking.serviceId)
-      let newPrice = booking.price
-      if (svc) {
-        // тариф — за годину, тож множимо на тривалість (раніше 2-годинний запис після перенесення коштував як 1 год)
-        newPrice = Math.max(0, Math.round(effectivePrice(svc, newDate) * durationHours) + newSurcharge - discountAmt)
-      } else if (booking.price != null) {
-        // Фіксована знижка вже врахована в booking.price раніше — тут лише
-        // додаємо/віднімаємо різницю надбавки, без повторного застосування знижки.
-        newPrice = Math.max(0, booking.price + (newSurcharge - oldSurcharge))
-      } else if (newSurcharge > 0) {
-        newPrice = Math.max(0, newSurcharge - discountAmt)
+      const { newPrice, newSurcharge, vipBlocked } = calcNewPrice(newDate, selectedTime)
+      if (vipBlocked) {
+        showModalToast('Неможливо перенести: наступна година є VIP-слотом')
+        setSaving(false)
+        return
       }
 
       // 1. Атомарно займаємо новий слот ДО скасування старого
@@ -197,6 +206,11 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
     }
   }
 
+  const summary = step === 3 && selectedDate && selectedTime ? calcNewPrice(formatDateYMD(selectedDate), selectedTime) : null
+  const STEP_LABELS = ['Оберіть день', 'Оберіть час', 'Перевірте і підтвердіть']
+  // «Сб, 12 грудня» — родовий відмінок місяця для підсумку
+  const dayLabel = d => { const t = d.toLocaleDateString('uk-UA', { weekday: 'short', day: 'numeric', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1) }
+
   return createPortal(
     <div className="dialog-backdrop show" onClick={e => e.target.classList.contains('dialog-backdrop') && onClose()} ref={el => el && (el.scrollTop = 0)}>
       {ModalToastEl}
@@ -207,9 +221,12 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
         <div style={{ fontSize: 12, color: 'var(--dim)', marginBottom: 14, textAlign: 'center' }}>
           {booking.serviceName} · {booking.date} о {booking.time}
         </div>
+        <div data-testid="rs-step" style={{ fontSize: 12, color: 'var(--dim)', marginBottom: 10, textAlign: 'center', fontWeight: 700 }}>
+          Крок {step} з 3 · {STEP_LABELS[step - 1]}
+        </div>
 
-        {/* CALENDAR */}
-        <div className="cal-card" style={{ marginBottom: 14 }}>
+        {/* КРОК 1 — CALENDAR */}
+        {step === 1 && <div className="cal-card" style={{ marginBottom: 14 }}>
           <div className="cal-head">
             <button className="cal-nav-btn" onClick={() => setViewMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))}>‹</button>
             <div className="cal-month">{getMonthName(viewMonth.getMonth())} {viewMonth.getFullYear()}</div>
@@ -233,7 +250,7 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
                   key={i}
                   data-testid={`rs-day-${dateStr}`}
                   className={`cal-day ${disabled || isCurrent ? 'disabled' : ''} ${isToday ? 'today' : ''} ${selected ? 'selected' : ''} ${availClass}`}
-                  onClick={() => !disabled && !isCurrent && setSelectedDate(d)}
+                  onClick={() => { if (disabled || isCurrent) return; if (!selected) { setSelectedDate(d); setSelectedTime(null) } setStep(2) }}
                   disabled={disabled || isCurrent}
                 >
                   {d.getDate()}
@@ -241,10 +258,10 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
               )
             })}
           </div>
-        </div>
+        </div>}
 
-        {/* TIME SLOTS */}
-        {selectedDate && (
+        {/* КРОК 2 — TIME SLOTS */}
+        {step === 2 && selectedDate && (
           <>
             <div className="section-title" style={{ marginTop: 0 }}>
               Час · {formatDateLabel(selectedDate)}
@@ -263,7 +280,7 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
                       key={slot.time}
                       data-testid={`rs-slot-${slot.time}`}
                       className={`slot ${unavail ? 'taken' : ''} ${isSelected ? 'selected' : ''}`}
-                      onClick={() => !unavail && setSelectedTime(slot.time)}
+                      onClick={() => { if (!unavail) { setSelectedTime(slot.time); setStep(3) } }}
                       disabled={unavail}
                     >
                       <div className="slot-time">{slot.time}</div>
@@ -275,16 +292,38 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
           </>
         )}
 
+        {/* КРОК 3 — ПІДСУМОК */}
+        {summary && (
+          <div data-testid="rs-summary" className="cal-card" style={{ marginBottom: 14, padding: '12px 14px', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '8px 12px', fontSize: 14, alignItems: 'baseline' }}>
+            <span style={{ color: 'var(--dim)', fontSize: 12 }}>Було</span>
+            <span style={{ color: 'var(--dim)', textDecoration: 'line-through', minWidth: 0 }}>{dayLabel(parseYMD(booking.date))} · {booking.time}</span>
+            <span style={{ color: 'var(--dim)', fontSize: 12 }}>Стане</span>
+            <span style={{ color: 'var(--text)', fontWeight: 800, minWidth: 0 }}>{dayLabel(selectedDate)} · {selectedTime}</span>
+            {(summary.newPrice != null || booking.price != null) && <>
+              <span style={{ color: 'var(--dim)', fontSize: 12 }}>Ціна</span>
+              <span style={{ color: 'var(--text)', fontWeight: 700, minWidth: 0 }}>
+                {booking.price != null && summary.newPrice !== booking.price
+                  ? <><span style={{ color: 'var(--dim)', textDecoration: 'line-through' }}>{booking.price} ₴</span> → {summary.newPrice} ₴</>
+                  : `${summary.newPrice ?? booking.price} ₴`}
+              </span>
+            </>}
+          </div>
+        )}
+
         <div className="dialog-actions">
-          <button className="dialog-btn secondary" onClick={onClose}>Скасувати</button>
-          <button
-            className="dialog-btn primary"
-            data-testid="reschedule-confirm"
-            onClick={handleConfirm}
-            disabled={!selectedDate || !selectedTime || saving}
-          >
-            {saving ? 'Зберігаємо...' : 'Перенести →'}
-          </button>
+          {step === 1
+            ? <button className="dialog-btn secondary" onClick={onClose}>Скасувати</button>
+            : <button className="dialog-btn secondary" data-testid="rs-back" onClick={() => setStep(s => s - 1)} disabled={saving}>‹ Назад</button>}
+          {step === 3 && (
+            <button
+              className="dialog-btn primary"
+              data-testid="reschedule-confirm"
+              onClick={handleConfirm}
+              disabled={!selectedDate || !selectedTime || saving}
+            >
+              {saving ? 'Зберігаємо...' : 'Перенести'}
+            </button>
+          )}
         </div>
       </div>
     </div>,
