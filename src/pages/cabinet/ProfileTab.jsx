@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getCalendarToken, requestCalendarToken } from "../../firebase/db";
 import { useTheme, UI_SCALES, readScale, setUiScale } from "../../hooks/useTheme";
 import { useToast } from "../../hooks/useToast";
 import { getInitials, formatPhone } from "../../utils/format";
@@ -36,6 +37,31 @@ export default function ProfileTab({ user, profile, bookingsData, onProfileUpdat
     }
   };
 
+  // Підписка на календар: iPhone/Mac — webcal (системний календар питає «Підписатись?»), інші — Google Календар
+  const [calToken, setCalToken] = useState(null);
+  const [calBusy, setCalBusy] = useState(false);
+  useEffect(() => { if (user?.uid) getCalendarToken(user.uid).then(t => { if (t) setCalToken(t); }); }, [user?.uid]);
+  const calUrl = t => `${window.location.origin}/cal/${t}.ics`;
+  const openCal = t => {
+    const webcal = calUrl(t).replace(/^https?:/, "webcal:");
+    if (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)) window.location.href = webcal;
+    else window.open(`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`, "_blank", "noopener");
+  };
+  const syncCal = async (reset = false) => {
+    if (calBusy) return;
+    if (calToken && !reset) { openCal(calToken); return; }
+    setCalBusy(true);
+    try { const t = await requestCalendarToken(reset); setCalToken(t); openCal(t); }
+    catch { showToast("Не вдалося. Перевірте інтернет."); }
+    finally { setCalBusy(false); }
+  };
+  const copyCal = async () => {
+    try { await navigator.clipboard.writeText(calUrl(calToken)); showToast("Посилання скопійовано", "success"); }
+    catch { showToast("Не вдалося скопіювати"); }
+  };
+  const resetCal = () => {
+    if (window.confirm("Старе посилання перестане працювати — календар треба буде підписати заново. Продовжити?")) syncCal(true);
+  };
   if (!profile) {
     return (
       <div style={{ padding: 40, textAlign: "center", color: "var(--dim)" }}>
@@ -135,6 +161,20 @@ export default function ProfileTab({ user, profile, bookingsData, onProfileUpdat
             <div className="val">Київ, Верховинна 44</div>
           </div>
         </a>
+        <button type="button" className="contact-link cal-sync" data-testid="cal-sync" onClick={() => syncCal()} disabled={calBusy}>
+          <div className="ico">📅</div>
+          <div className="info">
+            <div className="lbl">Мої уроки в календарі телефону</div>
+            <div className="val">{calBusy ? "Зачекайте…" : "Синхронізувати з календарем"}</div>
+          </div>
+        </button>
+        {calToken && (
+          <div className="cal-actions">
+            <button type="button" onClick={copyCal}>Скопіювати посилання</button>
+            <span>·</span>
+            <button type="button" onClick={resetCal} data-testid="cal-reset">Відкликати посилання</button>
+          </div>
+        )}
       </div>
 
       <div onClick={forceUpdate} style={{textAlign:"center",padding:"12px 0 4px",color:"#5a5c62",fontSize:13,fontWeight:600,letterSpacing:0.5,cursor:"pointer"}}>

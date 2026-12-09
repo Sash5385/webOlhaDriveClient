@@ -344,6 +344,35 @@
   box-shadow: var(--shadow-in);
 }
 
+/* Кнопка підписки на календар — у стилі рядка «Адреса» */
+button.contact-link.cal-sync {
+  width: 100%;
+  border: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.contact-link.cal-sync:disabled { opacity: 0.6; }
+.cal-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.cal-actions button {
+  border: none;
+  background: none;
+  padding: 4px 2px;
+  font: inherit;
+  color: var(--dim);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .contact-link .ico {
   font-size: 20px;
   width: 36px;

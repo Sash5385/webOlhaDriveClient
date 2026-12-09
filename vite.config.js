@@ -152,7 +152,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
         // 3D-тренажер (5 МБ) не в предзавантаженні: кешується лише при відкритті (runtimeCaching нижче).
         globIgnores: ['trainer/**'],
-        navigateFallbackDenylist: [/^\/trainer\//],
+        navigateFallbackDenylist: [/^\/trainer\//, /^\/cal\//, /^\/api\//], // календар (.ics) і API — з сервера, не index.html
         runtimeCaching: [
           {
             urlPattern: /^\/trainer\//,

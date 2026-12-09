@@ -9,6 +9,8 @@
                                ],
                     "rewrites":  [
                                      { "source": "/api/report-error", "function": "reportError", "region": "europe-west1" },
+                                     { "source": "/api/calendar-link", "function": "calendarLink", "region": "europe-west1" },
+                                     { "source": "/cal/**", "function": "calendarFeed", "region": "europe-west1" },
 {
                                          "source":  "**",
                                          "destination":  "/index.html"

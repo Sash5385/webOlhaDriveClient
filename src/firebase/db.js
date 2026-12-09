@@ -639,3 +639,21 @@ export async function editStudentMessage(uid, id, text) {
 export async function editGeneralMessage(id, text) {
   await update(ref(db, `chats/general/${id}`), { text, editedAt: Date.now() })
 }
+
+// ─── ПІДПИСКА НА КАЛЕНДАР (.ics) ───
+// Секретне посилання створює функція calendarLink (/api/calendar-link); reset — відкликати старе й видати нове.
+export async function getCalendarToken(uid) {
+  try { const s = await get(ref(db, `users/${uid}/calToken`)); return s.exists() ? s.val() : null } catch { return null }
+}
+export async function requestCalendarToken(reset = false) {
+  const u = auth.currentUser
+  if (!u) throw new Error('no-auth')
+  const r = await fetch('/api/calendar-link', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await u.getIdToken()}` },
+    body: JSON.stringify({ reset }),
+  })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok || !j.token) throw new Error('calendar-link')
+  return j.token
+}
