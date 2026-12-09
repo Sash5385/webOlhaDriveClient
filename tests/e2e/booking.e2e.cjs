@@ -73,6 +73,7 @@ const scenarios = {
     check(!covered, 'кнопку «Записатись» не перекриває банер/навбар')
     await p.getByTestId('book-confirm').click({ timeout: 5000 })
     await p.waitForSelector('[data-testid=success-close]', { timeout: 10000 })
+    check(await p.getByTestId('cal-hint').isVisible(), 'після запису — підказка «Додати уроки в календар»')
     const list = Object.values((await L.read(`bookings/${L.UID}`)) || {})
     check(list.length === 1, 'у базі створено рівно 1 запис')
     const b = list[0] || {}

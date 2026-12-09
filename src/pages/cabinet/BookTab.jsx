@@ -3,6 +3,7 @@ import { subscribeSlotsForDate, createBooking, joinQueue, leaveQueue, subscribeQ
 import { getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, parseYMD } from '../../utils/date'
 import { getInitials, pluralize } from '../../utils/format'
 import { useToast } from '../../hooks/useToast'
+import { useCalendarSync, takeCalHint } from '../../hooks/useCalendarSync'
 import { useBackClose } from '../../hooks/useBackButton'
 import './BookTab.css'
 import { dbFail } from '../../errorReporter'
@@ -47,6 +48,9 @@ function timeToMin(t) {
 
 export default function BookTab({ user, profile, bookingsData, notifParams }) {
   const { showToast, ToastEl } = useToast()
+  // Підказка «Додати уроки в календар» на екрані успішного запису (поки учень не підписався)
+  const { calToken, calLoaded, calBusy, syncCal } = useCalendarSync(user?.uid, showToast)
+  const [calHint, setCalHint] = useState(false)
   const isSchool = profile?.studentType === 'school'
   const isPrivateStudent = profile?.studentType === 'private'
   const schoolLimitReached = bookingsData.canBookPrivate // schoolHours >= 40
@@ -401,6 +405,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
       setSelectedTime(null)
       setSelectedTime2(null)
       setStudentNote("")
+      setCalHint(calLoaded && !calToken && takeCalHint())
       setSuccessData({ type: 'booking', date: formatDateYMD(selectedDate), time: startTime, service: bookedService, surcharge, fixedPrice, durationHours })
     } catch (e) {
       showToast('Помилка: ' + e.message)
@@ -1042,6 +1047,12 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
                 </div>
               )}
             </div>
+            {calHint && successData.type === 'booking' && !calToken && (
+              <button type="button" className="dialog-btn secondary" data-testid="cal-hint" onClick={() => syncCal()} disabled={calBusy}
+                style={{width:'100%', marginTop:12, display:'flex', alignItems:'center', justifyContent:'center', gap:8}}>
+                📅 {calBusy ? 'Зачекайте…' : 'Додати уроки в календар телефону'}
+              </button>
+            )}
             <div className="dialog-actions">
               <button className="dialog-btn primary" data-testid="success-close" onClick={() => setSuccessData(null)}>Закрити</button>
             </div>
