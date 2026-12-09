@@ -46,6 +46,8 @@ function versionGuard() {
       // погас (або в перші 5с після запуску) — без анімації й без втрати введеного. Після
       // перезавантаження — підпис «Оновлено до vX» на 2с. Термінове оновлення (APP_CRITICAL
       // у src/version.js → version.json.critical) — одразу, з анімацією, як раніше.
+      // controllerchange: перше захоплення сторінки service worker'ом (контролера ще не було) — без перезавантаження,
+      // інакше на першому візиті сторінка перезавантажувалась і стирала введене (телефон/пароль). Оновлення версії — як раніше.
       const guardJs = String.raw`(function(){
 var B=__VER__,t0=Date.now(),pending=null,applying=false;
 function key(v){return "vreset_"+v}
@@ -72,6 +74,7 @@ check();setInterval(check,45000);
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){if(pending)apply(pending,false)}else check()});
 if("serviceWorker"in navigator){var hadCtl=!!navigator.serviceWorker.controller;
 navigator.serviceWorker.addEventListener("controllerchange",function(){var o=window.__updOverlay;
+if(!hadCtl){hadCtl=true;return}
 function rl(){location.reload()}if(hadCtl&&o&&document.visibilityState==="visible"){o.show().then(rl,rl)}else{rl()}})}
 toast();
 })();`

@@ -44,14 +44,21 @@ function useInstallPrompt() {
   return { deferredPrompt, installed }
 }
 
+// Банер показано в цій сесії вкладки (sessionStorage). Позначка в localStorage ставиться одразу при показі,
+// тож без цього прапорця перемонтування (спінер під час входу) або перезавантаження ховали банер
+// до того, як учень його побачив.
+const BANNER_SESSION_KEY = 'pwa_banner_session'
+const bannerShownThisSession = () => { try { return sessionStorage.getItem(BANNER_SESSION_KEY) === '1' } catch { return false } }
+const markBannerSession = on => { try { on ? sessionStorage.setItem(BANNER_SESSION_KEY, '1') : sessionStorage.removeItem(BANNER_SESSION_KEY) } catch { /* сховище недоступне */ } }
 function InstallBanner() {
   const { deferredPrompt, installed } = useInstallPrompt()
   const ios = IOS_UA_RE.test(window.navigator.userAgent)
-  const [dismissed, setDismissed] = useState(() => localStorage.getItem('pwa_install_offered') === '1')
+  const [dismissed, setDismissedState] = useState(() => !bannerShownThisSession() && localStorage.getItem('pwa_install_offered') === '1')
+  const setDismissed = v => { if (v) markBannerSession(false); setDismissedState(v) }
   const eligible = !Capacitor.isNativePlatform() && !installed && !dismissed && (deferredPrompt || ios)
 
   useEffect(() => {
-    if (eligible) localStorage.setItem('pwa_install_offered', '1')
+    if (eligible) { markBannerSession(true); localStorage.setItem('pwa_install_offered', '1') }
   }, [eligible])
 
   // Поки банер видно — кабінет отримує додатковий нижній відступ (Cabinet.css),
