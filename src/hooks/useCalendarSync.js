@@ -1,22 +1,34 @@
 import { useEffect, useState } from "react";
-import { getCalendarToken, requestCalendarToken } from "../firebase/db";
+import { getCalendarState, requestCalendarToken } from "../firebase/db";
 
 // Підписка на календар уроків (.ics за секретним посиланням).
 // iPhone/Mac — webcal (системний календар питає «Підписатись?»), інші — Google Календар.
-export function useCalendarSync(uid, showToast) {
+export const isAppleDevice = () => /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+
+// prefetch — посилання отримуємо заздалегідь: тоді натискання одразу відкриває календар
+// (iOS може не пустити перехід на webcal:, якщо між натисканням і переходом був запит до сервера)
+export function useCalendarSync(uid, showToast, { prefetch = false } = {}) {
   const [calToken, setCalToken] = useState(null);
+  const [calSubscribed, setCalSubscribed] = useState(false);
   const [calLoaded, setCalLoaded] = useState(false);
   const [calBusy, setCalBusy] = useState(false);
+  const prefetchCal = () => requestCalendarToken(false).then(setCalToken).catch(() => {});
   useEffect(() => {
     if (!uid) return;
     let alive = true;
-    getCalendarToken(uid).then(t => { if (!alive) return; if (t) setCalToken(t); setCalLoaded(true); });
+    getCalendarState(uid).then(({ token, fetchedAt }) => {
+      if (!alive) return;
+      setCalSubscribed(!!fetchedAt);
+      setCalLoaded(true);
+      if (token) setCalToken(token);
+      else if (prefetch) prefetchCal();
+    });
     return () => { alive = false; };
-  }, [uid]);
+  }, [uid, prefetch]);
   const calUrl = t => `${window.location.origin}/cal/${t}.ics`;
   const openCal = t => {
     const webcal = calUrl(t).replace(/^https?:/, "webcal:");
-    if (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)) window.location.href = webcal;
+    if (isAppleDevice()) window.location.href = webcal;
     else window.open(`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`, "_blank", "noopener");
   };
   const syncCal = async (reset = false) => {
@@ -34,7 +46,7 @@ export function useCalendarSync(uid, showToast) {
   const resetCal = () => {
     if (window.confirm("Старе посилання перестане працювати — календар треба буде підписати заново. Продовжити?")) syncCal(true);
   };
-  return { calToken, calLoaded, calBusy, syncCal, copyCal, resetCal };
+  return { calToken, calSubscribed, calLoaded, calBusy, syncCal, copyCal, resetCal, prefetchCal };
 }
 
 // Підказка «Додати уроки в календар?» після запису — поки не підписався, не більше 3 разів

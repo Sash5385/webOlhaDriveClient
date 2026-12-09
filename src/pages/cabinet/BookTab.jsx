@@ -49,7 +49,7 @@ function timeToMin(t) {
 export default function BookTab({ user, profile, bookingsData, notifParams }) {
   const { showToast, ToastEl } = useToast()
   // Підказка «Додати уроки в календар» на екрані успішного запису (поки учень не підписався)
-  const { calToken, calLoaded, calBusy, syncCal } = useCalendarSync(user?.uid, showToast)
+  const { calSubscribed, calLoaded, calBusy, syncCal, prefetchCal, calToken } = useCalendarSync(user?.uid, showToast)
   const [calHint, setCalHint] = useState(false)
   const isSchool = profile?.studentType === 'school'
   const isPrivateStudent = profile?.studentType === 'private'
@@ -405,7 +405,10 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
       setSelectedTime(null)
       setSelectedTime2(null)
       setStudentNote("")
-      setCalHint(calLoaded && !calToken && takeCalHint())
+      // Підказка — лише тим, у кого календар ще жодного разу не забирав уроки; посилання готуємо заздалегідь
+      const hint = calLoaded && !calSubscribed && takeCalHint()
+      if (hint && !calToken) prefetchCal()
+      setCalHint(hint)
       setSuccessData({ type: 'booking', date: formatDateYMD(selectedDate), time: startTime, service: bookedService, surcharge, fixedPrice, durationHours })
     } catch (e) {
       showToast('Помилка: ' + e.message)
@@ -1047,7 +1050,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
                 </div>
               )}
             </div>
-            {calHint && successData.type === 'booking' && !calToken && (
+            {calHint && successData.type === 'booking' && !calSubscribed && (
               <button type="button" className="dialog-btn secondary" data-testid="cal-hint" onClick={() => syncCal()} disabled={calBusy}
                 style={{width:'100%', marginTop:12, display:'flex', alignItems:'center', justifyContent:'center', gap:8}}>
                 📅 {calBusy ? 'Зачекайте…' : 'Додати уроки в календар телефону'}

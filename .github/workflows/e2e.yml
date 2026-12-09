@@ -14,6 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Помилка в будь-якому workflow (напр. двокрапка в run:) інакше тихо ламає його запуск — ловимо до деплою
+      - name: Перевірка workflow (actionlint)
+        run: |
+          bash <(curl -sSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          ./actionlint -shellcheck= -pyflakes= -color
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20

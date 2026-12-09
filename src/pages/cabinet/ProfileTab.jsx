@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useCalendarSync } from "../../hooks/useCalendarSync";
+import { useCalendarSync, isAppleDevice } from "../../hooks/useCalendarSync";
 import { useTheme, UI_SCALES, readScale, setUiScale } from "../../hooks/useTheme";
 import { useToast } from "../../hooks/useToast";
 import { getInitials, formatPhone } from "../../utils/format";
@@ -38,7 +38,7 @@ export default function ProfileTab({ user, profile, bookingsData, onProfileUpdat
   };
 
   // Підписка на календар (спільна логіка з підказкою після запису)
-  const { calToken, calBusy, syncCal, copyCal, resetCal } = useCalendarSync(user?.uid, showToast);
+  const { calToken, calBusy, syncCal, copyCal, resetCal } = useCalendarSync(user?.uid, showToast, { prefetch: true });
   if (!profile) {
     return (
       <div style={{ padding: 40, textAlign: "center", color: "var(--dim)" }}>
@@ -145,6 +145,9 @@ export default function ProfileTab({ user, profile, bookingsData, onProfileUpdat
             <div className="val">{calBusy ? "Зачекайте…" : "Синхронізувати з календарем"}</div>
           </div>
         </button>
+        {!isAppleDevice() && (
+          <div className="cal-note">Google Календар оновлює підписку приблизно раз на добу — найсвіжіший розклад завжди в застосунку.</div>
+        )}
         {calToken && (
           <div className="cal-actions">
             <button type="button" onClick={copyCal}>Скопіювати посилання</button>

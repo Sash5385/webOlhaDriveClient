@@ -363,6 +363,13 @@ button.contact-link.cal-sync:disabled { opacity: 0.6; }
   font-size: 12px;
   color: var(--dim);
 }
+.cal-note {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--dim);
+  text-align: center;
+}
 .cal-actions button {
   border: none;
   background: none;

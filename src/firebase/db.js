@@ -642,9 +642,14 @@ export async function editGeneralMessage(id, text) {
 
 // ─── ПІДПИСКА НА КАЛЕНДАР (.ics) ───
 // Секретне посилання створює функція calendarLink (/api/calendar-link); reset — відкликати старе й видати нове.
-export async function getCalendarToken(uid) {
-  try { const s = await get(ref(db, `users/${uid}/calToken`)); return s.exists() ? s.val() : null } catch { return null }
+// token — посилання вже видано; fetchedAt — коли календар телефону востаннє забирав уроки (пише функція)
+export async function getCalendarState(uid) {
+  try {
+    const [t, f] = await Promise.all([get(ref(db, `users/${uid}/calToken`)), get(ref(db, `users/${uid}/calFetchedAt`))])
+    return { token: t.exists() ? t.val() : null, fetchedAt: f.exists() ? f.val() : null }
+  } catch { return { token: null, fetchedAt: null } }
 }
+
 export async function requestCalendarToken(reset = false) {
   const u = auth.currentUser
   if (!u) throw new Error('no-auth')
