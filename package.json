@@ -11,6 +11,7 @@
     "test": "node --test tests/*.test.js",
     "test:smoke": "node tests/smoke.cjs",
     "test:e2e": "node tests/e2e/run.cjs",
+    "test:sw": "node tests/e2e/sw-update.cjs",
     "audit:ui": "node tests/e2e/run-audit.cjs"
   },
   "dependencies": {
