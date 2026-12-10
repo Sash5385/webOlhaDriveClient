@@ -20,6 +20,10 @@ jobs:
           bash <(curl -sSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
           ./actionlint -shellcheck= -pyflakes= -color
 
+      # Заокруглення лише зі шкали (src/radius.js) — щоб розміри знову не розʼїхались
+      - name: Перевірка заокруглень
+        run: node scripts/check-radius.cjs
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
