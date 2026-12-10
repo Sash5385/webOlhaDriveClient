@@ -149,9 +149,9 @@ export default defineConfig({
         // контроль одразу, щойно браузер його завантажив.
         skipWaiting: true,
         clientsClaim: true,
-        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico}', 'instructor.jpg', 'olhadrive.jpg'],
         // 3D-тренажер (5 МБ) не в предзавантаженні: кешується лише при відкритті (runtimeCaching нижче).
-        globIgnores: ['trainer/**'],
+        globIgnores: ['trainer/**', 'og-image.png'], // og-image — лише для соцмереж, у кеш застосунку не потрібен
         navigateFallbackDenylist: [/^\/trainer\//, /^\/cal\//, /^\/api\//], // календар (.ics) і API — з сервера, не index.html
         runtimeCaching: [
           {

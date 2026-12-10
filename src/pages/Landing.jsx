@@ -385,7 +385,7 @@ export default function Landing({ user, profile }) {
           <div className="lsection-title">Інструктор</div>
           <h2>Ольга</h2>
           <div className="instructor-card">
-            <img src="/instructor.png" className="instructor-avatar" alt="Ольга" />
+            <img src="/instructor.jpg" className="instructor-avatar" alt="Ольга" />
             <div className="instructor-info">
               <div className="instructor-name">Ольга</div>
               <div className="instructor-role">Інструктор з водіння</div>
