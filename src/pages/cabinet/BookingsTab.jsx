@@ -1,3 +1,4 @@
+import { RAD } from "../../radius.js";
 import { useState, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useToast } from '../../hooks/useToast'
@@ -436,7 +437,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
             <div className={`booking-status ${statusClass}`}>{statusText}</div>
           )}
 {isPast && b.status !== 'cancelled' && (b.lessonRating >= 1 || b.lessonNote) && (
-            <div style={{marginTop:6,padding:'7px 10px',borderRadius:9,
+            <div style={{marginTop:6,padding:'7px 10px',borderRadius:RAD.sm,
               background:'rgba(251,191,36,0.08)',border:'1px solid rgba(251,191,36,0.25)',
               fontSize:11,color:'var(--text)',lineHeight:1.5,wordBreak:'break-word'}}>
               <span style={{fontSize:11,fontWeight:700,color:'#fbbf24',display:'block',marginBottom:2}}>Оцінка інструктора</span>
@@ -447,7 +448,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
           {/* Підтвердження присутності — за 48 год до уроку (нагадування за 24 і 2 год ведуть сюди) */}
           {!isPast && b.status !== 'cancelled' && !b.studentConfirmed && hoursUntilLesson(b) > 0 && hoursUntilLesson(b) <= 48 && (
             <button data-testid={`confirm-${b.id}`} disabled={confirmingId === b.id} onClick={() => doConfirm(b)}
-              style={{marginTop:6,maxWidth:'100%',boxSizing:'border-box',textAlign:'left',lineHeight:1.25,padding:'9px 10px',borderRadius:10,border:'1px solid rgba(76,175,80,0.5)',background:'rgba(76,175,80,0.14)',color:'var(--text)',fontWeight:700,fontSize:13,cursor:'pointer',fontFamily:'inherit',display:'inline-flex',alignItems:'center',gap:6}}>
+              style={{marginTop:6,maxWidth:'100%',boxSizing:'border-box',textAlign:'left',lineHeight:1.25,padding:'9px 10px',borderRadius:RAD.sm,border:'1px solid rgba(76,175,80,0.5)',background:'rgba(76,175,80,0.14)',color:'var(--text)',fontWeight:700,fontSize:13,cursor:'pointer',fontFamily:'inherit',display:'inline-flex',alignItems:'center',gap:6}}>
               ✓ {confirmingId === b.id ? 'Підтверджую…' : 'Підтверджую, буду'}
             </button>
           )}
@@ -481,15 +482,15 @@ export default function BookingsTab({ user, profile, bookingsData }) {
                     placeholder="Що хочете відпрацювати на уроці?"
                     maxLength={150}
                     rows={2}
-                    style={{width:'100%',padding:'8px 10px',borderRadius:10,border:'1px solid rgba(99,211,120,0.25)',background:'rgba(99,211,120,0.05)',color:'var(--text)',fontSize:12,fontFamily:'inherit',resize:'none',boxSizing:'border-box',outline:'none',marginBottom:5}}
+                    style={{width:'100%',padding:'8px 10px',borderRadius:RAD.sm,border:'1px solid rgba(99,211,120,0.25)',background:'rgba(99,211,120,0.05)',color:'var(--text)',fontSize:12,fontFamily:'inherit',resize:'none',boxSizing:'border-box',outline:'none',marginBottom:5}}
                   />
                   <div style={{display:'flex',gap:6}}>
-                    <button onClick={()=>{saveStudentNote(user.uid,b.id,noteDraft.trim()).catch(dbFail('bookings:note', 'Нотатку не збережено'));setNoteOpenId(null);}} style={{flex:1,padding:'5px 10px',borderRadius:10,border:'none',cursor:'pointer',background:'rgba(99,211,120,0.15)',color:'#63d37b',fontSize:12,fontWeight:700,fontFamily:'inherit'}}>Зберегти</button>
-                    <button onClick={()=>setNoteOpenId(null)} style={{padding:'5px 10px',borderRadius:10,border:'none',cursor:'pointer',background:'rgba(255,255,255,0.06)',color:'var(--dim)',fontSize:12,fontFamily:'inherit'}}>✕</button>
+                    <button onClick={()=>{saveStudentNote(user.uid,b.id,noteDraft.trim()).catch(dbFail('bookings:note', 'Нотатку не збережено'));setNoteOpenId(null);}} style={{flex:1,padding:'5px 10px',borderRadius:RAD.sm,border:'none',cursor:'pointer',background:'rgba(99,211,120,0.15)',color:'#63d37b',fontSize:12,fontWeight:700,fontFamily:'inherit'}}>Зберегти</button>
+                    <button onClick={()=>setNoteOpenId(null)} style={{padding:'5px 10px',borderRadius:RAD.sm,border:'none',cursor:'pointer',background:'rgba(255,255,255,0.06)',color:'var(--dim)',fontSize:12,fontFamily:'inherit'}}>✕</button>
                   </div>
                 </div>
               ) : (
-                <button onClick={()=>{setNoteOpenId(b.id);setNoteDraft(b.studentNote||'');}} style={{fontSize:11,padding:'3px 10px',borderRadius:9,border:'1px dashed rgba(99,211,120,0.25)',background:'none',color:'var(--dim)',cursor:'pointer',fontFamily:'inherit'}}>
+                <button onClick={()=>{setNoteOpenId(b.id);setNoteDraft(b.studentNote||'');}} style={{fontSize:11,padding:'3px 10px',borderRadius:RAD.sm,border:'1px dashed rgba(99,211,120,0.25)',background:'none',color:'var(--dim)',cursor:'pointer',fontFamily:'inherit'}}>
                   {b.studentNote ? `💬 ${b.studentNote}` : '💬 Нотатка інструктору'}
                 </button>
               )}
@@ -567,7 +568,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
                   onClick={() => setShowAllCompleted(v => !v)}
                   style={{
                     display:'block', width:'100%', marginTop:8, padding:'10px 16px',
-                    borderRadius:12, border:'1px solid rgba(255,255,255,0.1)',
+                    borderRadius:RAD.md, border:'1px solid rgba(255,255,255,0.1)',
                     background:'rgba(255,255,255,0.04)', color:'var(--dim)',
                     fontSize:13, fontWeight:600, cursor:'pointer', fontFamily:'inherit',
                   }}
@@ -594,7 +595,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
         <div style={{
           position:'fixed', bottom:'calc(90px + env(safe-area-inset-bottom, 0px))', left:'50%', transform:'translateX(-50%)',
           background:'var(--surface)', color: toast.type === 'error' ? 'var(--accent)' : 'var(--green)',
-          padding:'11px 18px', borderRadius:12, fontSize:13, fontWeight:600,
+          padding:'11px 18px', borderRadius:RAD.md, fontSize:13, fontWeight:600,
           boxShadow:'var(--shadow)', zIndex:9999, maxWidth:340, width:'calc(100% - 32px)',
           borderLeft: `3px solid ${toast.type === 'error' ? 'var(--accent)' : 'var(--green)'}`,
           animation:'fadeInUp .2s ease', pointerEvents:'none',

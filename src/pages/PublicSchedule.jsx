@@ -1,3 +1,4 @@
+import { RAD } from "../radius.js";
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { subscribeSlotsForDate, getAdminSettings, subscribeMonthAvailability } from '../firebase/db'
@@ -133,7 +134,7 @@ export default function PublicSchedule({ onBook }) {
           <button
             onClick={() => navigate(-1)}
             aria-label="Назад"
-            style={{ width:36, height:36, borderRadius:10, background:'var(--surface)', border:'none',
+            style={{ width:36, height:36, borderRadius:RAD.sm, background:'var(--surface)', border:'none',
               cursor:'pointer', color:'var(--text)', display:'flex', alignItems:'center', justifyContent:'center',
               boxShadow:'var(--shadow)', flexShrink:0 }}
           >
@@ -142,7 +143,7 @@ export default function PublicSchedule({ onBook }) {
           <button
             onClick={() => navigate(1)}
             aria-label="Вперед"
-            style={{ width:36, height:36, borderRadius:10, background:'var(--surface)', border:'none',
+            style={{ width:36, height:36, borderRadius:RAD.sm, background:'var(--surface)', border:'none',
               cursor:'pointer', color:'var(--text)', display:'flex', alignItems:'center', justifyContent:'center',
               boxShadow:'var(--shadow)', flexShrink:0 }}
           >
@@ -157,7 +158,7 @@ export default function PublicSchedule({ onBook }) {
           <button
             onClick={() => window.location.reload()}
             aria-label="Оновити"
-            style={{ width:36, height:36, borderRadius:10, background:'var(--surface)', border:'none',
+            style={{ width:36, height:36, borderRadius:RAD.sm, background:'var(--surface)', border:'none',
               cursor:'pointer', color:'var(--text)', display:'flex', alignItems:'center', justifyContent:'center',
               boxShadow:'var(--shadow)' }}
           >
@@ -168,7 +169,7 @@ export default function PublicSchedule({ onBook }) {
           </button>
           <button
             onClick={toggle}
-            style={{ width:36, height:36, borderRadius:10, background:'var(--surface)', border:'none',
+            style={{ width:36, height:36, borderRadius:RAD.sm, background:'var(--surface)', border:'none',
               cursor:'pointer', color:'var(--text)', fontSize:16, display:'flex', alignItems:'center', justifyContent:'center',
               boxShadow:'var(--shadow)' }}
           >
@@ -176,7 +177,7 @@ export default function PublicSchedule({ onBook }) {
           </button>
           <button
             onClick={() => navigate('/auth')}
-            style={{ height:36, padding:'0 14px', borderRadius:10, background:'var(--surface)', border:'none',
+            style={{ height:36, padding:'0 14px', borderRadius:RAD.sm, background:'var(--surface)', border:'none',
               color:'var(--text)', fontSize:13, fontWeight:700, cursor:'pointer',
               boxShadow:'var(--shadow)' }}
           >

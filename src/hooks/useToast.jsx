@@ -1,3 +1,4 @@
+import { RAD } from "../radius.js";
 import { useState, useCallback } from 'react'
 
 export function useToast() {
@@ -15,7 +16,7 @@ export function useToast() {
         position: 'fixed', bottom: 'calc(88px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)',
         zIndex: 9999, maxWidth: 340, width: 'calc(100% - 32px)',
         background: 'var(--surface)',
-        borderRadius: 12, padding: '11px 16px',
+        borderRadius: RAD.md, padding: '11px 16px',
         boxShadow: 'var(--shadow)',
         borderLeft: `3px solid ${toast.type === 'error' ? 'var(--accent)' : 'var(--green)'}`,
         color: toast.type === 'error' ? 'var(--accent)' : 'var(--green)',

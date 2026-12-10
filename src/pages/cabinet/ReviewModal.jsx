@@ -1,3 +1,4 @@
+import { RAD } from "../../radius.js";
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBackClose } from '../../hooks/useBackButton'
@@ -62,7 +63,7 @@ export default function ReviewModal({ user, profile, booking, onClose, onDone })
           placeholder="Напишіть кілька слів про урок (необовʼязково)"
           rows={4}
           style={{
-            width: '100%', boxSizing: 'border-box', borderRadius: 14, border: '1px solid var(--border)',
+            width: '100%', boxSizing: 'border-box', borderRadius: RAD.md, border: '1px solid var(--border)',
             background: 'var(--surf-lo)', color: 'var(--text)', padding: 12, fontSize: 14,
             fontFamily: 'inherit', resize: 'none', marginBottom: 14,
           }}

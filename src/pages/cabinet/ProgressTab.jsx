@@ -1,3 +1,4 @@
+import { RAD } from "../../radius.js";
 import { useMemo, useState, useEffect } from "react";
 import { ref, onValue } from "firebase/database";
 import { db } from "../../firebase/config";
@@ -174,7 +175,7 @@ export default function ProgressTab({ user, profile, bookingsData }) {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {Object.entries(profile.badges).sort((a, b) => (b[1].awardedAt || 0) - (a[1].awardedAt || 0)).map(([bid, b]) => (
               <div key={bid} style={{
-                display: "flex", alignItems: "center", gap: 6, padding: "6px 11px", borderRadius: 20,
+                display: "flex", alignItems: "center", gap: 6, padding: "6px 11px", borderRadius: RAD.lg,
                 background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.3)",
               }}>
                 <span style={{ fontSize: 15 }}>{b.icon}</span>

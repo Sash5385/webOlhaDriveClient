@@ -1,3 +1,4 @@
+import { RAD } from "../radius.js";
 import { useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ref, push } from 'firebase/database'
@@ -60,7 +61,7 @@ export default function Trainer({ user }) {
         background: 'rgba(0,0,0,0.35)', color: '#fff', flex: '0 0 auto',
       }}>
         <button className="trainer-back" onClick={goBack} style={{
-          background: 'rgba(255,255,255,0.12)', color: '#fff', border: 0, borderRadius: 10,
+          background: 'rgba(255,255,255,0.12)', color: '#fff', border: 0, borderRadius: RAD.sm,
           padding: '8px 14px', fontSize: 15, fontWeight: 600, cursor: 'pointer',
         }}>← Назад</button>
         <div style={{ fontSize: 15, fontWeight: 700 }}>3D-тренажер маршрутів</div>

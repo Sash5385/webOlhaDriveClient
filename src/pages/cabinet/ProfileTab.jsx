@@ -1,3 +1,4 @@
+import { RAD } from "../../radius.js";
 import { useState } from "react";
 import { useCalendarSync, isAppleDevice } from "../../hooks/useCalendarSync";
 import { useTheme, UI_SCALES, readScale, setUiScale } from "../../hooks/useTheme";
@@ -96,8 +97,8 @@ export default function ProfileTab({ user, profile, bookingsData, onProfileUpdat
               </div>
               <div style={{fontSize:13,fontWeight:800,color: done ? '#34d399' : '#fbbf24'}}>{pct}%</div>
             </div>
-            <div style={{height:10,borderRadius:6,background:"rgba(255,255,255,0.10)",overflow:"hidden"}}>
-              <div style={{width:`${pct}%`,height:"100%",borderRadius:6,background: done ? 'linear-gradient(90deg,#34d399,#10b981)' : 'linear-gradient(90deg,#fbbf24,#f59e0b)',transition:"width .4s ease"}}/>
+            <div style={{height:10,borderRadius:RAD.xs,background:"rgba(255,255,255,0.10)",overflow:"hidden"}}>
+              <div style={{width:`${pct}%`,height:"100%",borderRadius:RAD.xs,background: done ? 'linear-gradient(90deg,#34d399,#10b981)' : 'linear-gradient(90deg,#fbbf24,#f59e0b)',transition:"width .4s ease"}}/>
             </div>
             <div style={{fontSize:12,color:"var(--dim)",marginTop:8,lineHeight:1.5}}>
               {done

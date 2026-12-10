@@ -1,3 +1,4 @@
+import { RAD } from "../../radius.js";
 import { useState, useEffect, useRef } from 'react'
 import {
   subscribeStudentChat, sendStudentMessage, markDirectChatRead, clearStudentChat,
@@ -81,11 +82,11 @@ function DirectChat({ user, profile }) {
           clearPending ? (
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <button
-                style={{ fontSize: 11, padding: '3px 8px', background: 'rgba(229,57,53,0.15)', color: '#e53935', border: '1px solid rgba(229,57,53,0.3)', borderRadius: 6, cursor: 'pointer', fontWeight: 600 }}
+                style={{ fontSize: 11, padding: '3px 8px', background: 'rgba(229,57,53,0.15)', color: '#e53935', border: '1px solid rgba(229,57,53,0.3)', borderRadius: RAD.xs, cursor: 'pointer', fontWeight: 600 }}
                 onClick={handleClear}
               >Очистити</button>
               <button
-                style={{ fontSize: 11, padding: '3px 8px', background: 'rgba(255,255,255,0.08)', color: 'var(--dim)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, cursor: 'pointer' }}
+                style={{ fontSize: 11, padding: '3px 8px', background: 'rgba(255,255,255,0.08)', color: 'var(--dim)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: RAD.xs, cursor: 'pointer' }}
                 onClick={() => setClearPending(false)}
               >Ні</button>
             </div>

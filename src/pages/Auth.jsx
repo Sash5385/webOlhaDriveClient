@@ -1,3 +1,4 @@
+import { RAD } from "../radius.js";
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { track } from '../utils/analytics'
@@ -440,7 +441,7 @@ export default function Auth({ user, profile, onProfileSaved }) {
           </div>
 
           {/* Вкладки */}
-          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6,marginBottom:20,background:'var(--surf-lo)',borderRadius:14,padding:4,boxShadow:'var(--shadow-in)'}}>
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6,marginBottom:20,background:'var(--surf-lo)',borderRadius:RAD.md,padding:4,boxShadow:'var(--shadow-in)'}}>
             {[
               {id:'sms', label:'📱 SMS'},
               {id:'email-login', label:'✉️ Email'},
@@ -448,7 +449,7 @@ export default function Auth({ user, profile, onProfileSaved }) {
               const isActive = tab.id === 'sms' ? authMode === 'sms' : (authMode === 'email-login' || authMode === 'email-register')
               return (
                 <button key={tab.id} onClick={()=>{setAuthMode(tab.id);setPhoneError('')}} style={{
-                  padding:'9px 0',borderRadius:11,border:'none',cursor:'pointer',fontWeight:700,fontSize:12,
+                  padding:'9px 0',borderRadius:RAD.sm,border:'none',cursor:'pointer',fontWeight:700,fontSize:12,
                   background:isActive?'var(--surface)':'transparent',
                   color:isActive?'var(--text)':'var(--dim)',
                   boxShadow:isActive?'var(--shadow)':'none',transition:'all .15s'
@@ -461,7 +462,7 @@ export default function Auth({ user, profile, onProfileSaved }) {
           {!inAppBrowser && (
             <button onClick={handleGoogleSignIn} disabled={googleLoading} style={{
               display:'flex',alignItems:'center',justifyContent:'center',gap:10,
-              width:'100%',padding:'13px 0',borderRadius:14,marginBottom:16,
+              width:'100%',padding:'13px 0',borderRadius:RAD.md,marginBottom:16,
               background:'var(--surface)',border:'1.5px solid var(--border)',
               cursor:'pointer',fontWeight:700,fontSize:15,color:'var(--text)',
               boxShadow:'var(--shadow)',transition:'opacity .15s',
@@ -487,7 +488,7 @@ export default function Auth({ user, profile, onProfileSaved }) {
             <h1 className="auth-h1">Введи свій <span className="acc">телефон</span></h1>
             <p className="auth-sub">Надішлемо SMS-код для підтвердження.</p>
             {inAppBrowser && (
-              <div style={{background:'#fff3cd',border:'1px solid #ffc107',borderRadius:10,padding:'10px 14px',marginBottom:12,fontSize:13,color:'#856404',lineHeight:1.5}}>
+              <div style={{background:'#fff3cd',border:'1px solid #ffc107',borderRadius:RAD.sm,padding:'10px 14px',marginBottom:12,fontSize:13,color:'#856404',lineHeight:1.5}}>
                 ⚠️ Viber-браузер може блокувати SMS. Відкрий у <b>Safari</b> або скористайся <b>Email</b>.
               </div>
             )}
@@ -577,7 +578,7 @@ export default function Auth({ user, profile, onProfileSaved }) {
                   <div style={{flex:1,height:1,background:'var(--border)'}}/>
                 </div>
                 <button onClick={()=>{setAuthMode('email-register');setPhoneError('')}} style={{
-                  background:'var(--surf-lo)',border:'2px solid var(--accent)',borderRadius:14,
+                  background:'var(--surf-lo)',border:'2px solid var(--accent)',borderRadius:RAD.md,
                   color:'var(--accent)',fontWeight:700,cursor:'pointer',fontSize:16,padding:'12px 0',
                   boxShadow:'var(--shadow)',transition:'all .15s'
                 }}>Зареєструватись →</button>
@@ -746,7 +747,7 @@ export default function Auth({ user, profile, onProfileSaved }) {
           </button>
 
           {termsOpen && !termsAgreed && (
-            <div style={{background:'var(--surface)',borderRadius:14,padding:'14px 16px',marginTop:-8,marginBottom:12,boxShadow:'var(--shadow)'}}>
+            <div style={{background:'var(--surface)',borderRadius:RAD.md,padding:'14px 16px',marginTop:-8,marginBottom:12,boxShadow:'var(--shadow)'}}>
               <pre style={{fontSize:12,lineHeight:1.7,color:'var(--dim)',whiteSpace:'pre-wrap',fontFamily:'inherit',margin:0,maxHeight:200,overflowY:'auto'}}>{TERMS_TEXT}</pre>
               <a href="/privacy.html" target="_blank" rel="noreferrer" style={{display:'inline-block',marginTop:8,fontSize:12,color:'var(--accent)'}}>Політика конфіденційності</a>
               <button className="btn-primary" style={{marginTop:12}} onClick={()=>{setTermsAgreed(true);setTermsOpen(false)}}>

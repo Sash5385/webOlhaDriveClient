@@ -1,3 +1,4 @@
+import { RAD } from "../radius.js";
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTheme, isFogOn, applyFog, FOG_KEY } from '../hooks/useTheme'
@@ -307,7 +308,7 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
         return (
           <div key={slotKey} onClick={() => setSelectedOffer({ slotKey, offer })}
             style={{
-              margin:'6px 12px 0', padding:'10px 14px', borderRadius:12, cursor:'pointer',
+              margin:'6px 12px 0', padding:'10px 14px', borderRadius:RAD.md, cursor:'pointer',
               background:'linear-gradient(135deg,rgba(99,211,120,0.2),rgba(99,211,120,0.08))',
               border:'1.5px solid rgba(99,211,120,0.5)',
               display:'flex', alignItems:'center', gap:10,
@@ -431,7 +432,7 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
               <button className="dialog-x" onClick={() => setSelectedOffer(null)} aria-label="Закрити">✕</button>
               <div style={{width:36,height:4,borderRadius:2,background:'rgba(255,255,255,0.12)',margin:'0 auto 20px'}}/>
               <div style={{
-                width:64, height:64, borderRadius:20, margin:'0 auto 16px',
+                width:64, height:64, borderRadius:RAD.lg, margin:'0 auto 16px',
                 background:'linear-gradient(165deg,#4ade80,#16a34a)',
                 display:'flex', alignItems:'center', justifyContent:'center',
                 fontSize:30, boxShadow:'0 6px 20px rgba(74,222,128,0.4)',
@@ -443,7 +444,7 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
                 Підтвердіть запис або відмовтесь від слоту
               </div>
               <div style={{
-                background:'var(--surface-hi)', borderRadius:14, overflow:'hidden',
+                background:'var(--surface-hi)', borderRadius:RAD.md, overflow:'hidden',
                 border:'1px solid var(--border)', marginBottom:20,
               }}>
                 {[
@@ -466,7 +467,7 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
                   onClick={handleDeclineOffer}
                   disabled={offerSubmitting}
                   style={{
-                    padding:'14px', borderRadius:14, border:'none', cursor:'pointer',
+                    padding:'14px', borderRadius:RAD.md, border:'none', cursor:'pointer',
                     background:'rgba(239,68,68,0.15)', color:'#f87171',
                     fontSize:14, fontWeight:700,
                     opacity: offerSubmitting ? 0.5 : 1,
@@ -476,7 +477,7 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
                   onClick={handleClaimOffer}
                   disabled={offerSubmitting}
                   style={{
-                    padding:'14px', borderRadius:14, border:'none', cursor:'pointer',
+                    padding:'14px', borderRadius:RAD.md, border:'none', cursor:'pointer',
                     background:'linear-gradient(165deg,#4ade80,#16a34a)', color:'#fff',
                     fontSize:14, fontWeight:700,
                     boxShadow:'0 4px 14px rgba(74,222,128,0.4)',

@@ -1,5 +1,7 @@
 :root {
   color-scheme: dark;
+  /* Шкала заокруглень — синхронно з src/radius.js */
+  --r-xs: 6px; --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-xl: 24px; --r-full: 999px;
   /* DARK (default) */
   --bg: #1c1d21;
   --bg-deep: #161719;

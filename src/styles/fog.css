@@ -20,57 +20,57 @@ html[data-fog="on"] body[data-theme="dark"] :is(.cal-card,.svc-tile,.user-banner
   background:var(--fog-glass);
   -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
   border:1px solid var(--border);
-  border-radius:18px;
+  border-radius:var(--r-lg);
   box-shadow:var(--shadow);
 }
-html[data-fog="on"] body[data-theme="dark"] .dur-pill{border-radius:99px}
-html[data-fog="on"] body[data-theme="dark"] .bubble-in{border-radius:18px 18px 18px 6px}
+html[data-fog="on"] body[data-theme="dark"] .dur-pill{border-radius:var(--r-full)}
+html[data-fog="on"] body[data-theme="dark"] .bubble-in{border-radius:var(--r-lg) var(--r-lg) var(--r-lg) var(--r-xs)}
 
 /* верхня й нижня панелі */
 html[data-fog="on"] body[data-theme="dark"] .cab-topbar{background:linear-gradient(180deg,rgba(16,20,28,.85) 60%,rgba(16,20,28,.6));border-bottom:1px solid var(--border);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
-html[data-fog="on"] body[data-theme="dark"] .botnav-inner{background:rgba(16,20,28,.7);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--border);border-radius:28px;box-shadow:var(--shadow)}
+html[data-fog="on"] body[data-theme="dark"] .botnav-inner{background:rgba(16,20,28,.7);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--border);border-radius:var(--r-xl);box-shadow:var(--shadow)}
 html[data-fog="on"] body[data-theme="dark"] .cab-icon-btn{background:var(--fog-glass);border:1px solid var(--border);border-radius:50%}
 
 /* кнопки */
 html[data-fog="on"] body[data-theme="dark"] :is(.btn-primary,.dialog-btn.primary){
-  background:var(--fog-btn);color:#06182e;border-radius:16px;box-shadow:var(--fog-btn-sh);
+  background:var(--fog-btn);color:#06182e;border-radius:var(--r-md);box-shadow:var(--fog-btn-sh);
 }
 html[data-fog="on"] body[data-theme="dark"] .btn-primary:active:not(:disabled){box-shadow:0 2px 8px rgba(96,165,250,.3)}
 html[data-fog="on"] body[data-theme="dark"] .btn-primary:disabled{background:var(--surf-lo);color:var(--faint);box-shadow:none}
 html[data-fog="on"] body[data-theme="dark"] .btn-primary::before,
 html[data-fog="on"] body[data-theme="dark"] .dialog-btn.primary::before{display:none}
-html[data-fog="on"] body[data-theme="dark"] .dialog-btn.secondary{border-radius:16px;background:var(--fog-glass);border:1px solid var(--border)}
+html[data-fog="on"] body[data-theme="dark"] .dialog-btn.secondary{border-radius:var(--r-md);background:var(--fog-glass);border:1px solid var(--border)}
 html[data-fog="on"] body[data-theme="dark"] .botnav-fab{background:var(--fog-btn);border-color:#10141c;box-shadow:0 8px 20px rgba(96,165,250,.45)}
 html[data-fog="on"] body[data-theme="dark"] .botnav-fab-glow{background:radial-gradient(circle,rgba(96,165,250,.35),transparent 70%)}
 html[data-fog="on"] body[data-theme="dark"] .botnav-btn.active .botnav-ico,
 html[data-fog="on"] body[data-theme="dark"] .botnav-btn.active .botnav-lbl{color:var(--accent)}
 
 /* календар і слоти: плитки з тінтом за наповненням */
-html[data-fog="on"] body[data-theme="dark"] .cal-day{border-radius:11px}
+html[data-fog="on"] body[data-theme="dark"] .cal-day{border-radius:var(--r-sm)}
 html[data-fog="on"] body[data-theme="dark"] .cal-day.day-free{background:rgba(126,217,87,.22);color:#d6f5c4;box-shadow:none;border:1px solid rgba(126,217,87,.35)}
 html[data-fog="on"] body[data-theme="dark"] .cal-day.day-partial{background:rgba(247,201,72,.22);color:#fdeeb0;box-shadow:none;border:1px solid rgba(247,201,72,.35)}
 html[data-fog="on"] body[data-theme="dark"] .cal-day.day-full{background:rgba(239,68,68,.22);color:#fecaca;box-shadow:none;border:1px solid rgba(239,68,68,.35);opacity:.8}
-html[data-fog="on"] body[data-theme="dark"] .cal-day.selected{background:var(--fog-btn);color:#06182e !important;border-radius:11px;box-shadow:var(--fog-btn-sh)}
-html[data-fog="on"] body[data-theme="dark"] .cal-day.today:not(.selected)::before{border-radius:11px;border-color:var(--accent)}
+html[data-fog="on"] body[data-theme="dark"] .cal-day.selected{background:var(--fog-btn);color:#06182e !important;border-radius:var(--r-sm);box-shadow:var(--fog-btn-sh)}
+html[data-fog="on"] body[data-theme="dark"] .cal-day.today:not(.selected)::before{border-radius:var(--r-sm);border-color:var(--accent)}
 html[data-fog="on"] body[data-theme="dark"] .cal-day.today:not(.selected){color:var(--accent) !important}
-html[data-fog="on"] body[data-theme="dark"] .slot{border-radius:14px;background:rgba(255,255,255,.07);border:1px solid var(--border);color:var(--text)}
+html[data-fog="on"] body[data-theme="dark"] .slot{border-radius:var(--r-md);background:rgba(255,255,255,.07);border:1px solid var(--border);color:var(--text)}
 html[data-fog="on"] body[data-theme="dark"] .slot.taken{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.3)}
 html[data-fog="on"] body[data-theme="dark"] .slot.selected{background:var(--fog-btn);color:#06182e;border-color:rgba(96,165,250,.7);box-shadow:var(--fog-btn-sh)}
 
 /* вікна */
-html[data-fog="on"] body[data-theme="dark"] .dialog{background:linear-gradient(180deg,#1a2132,#10141c);border-radius:28px}
+html[data-fog="on"] body[data-theme="dark"] .dialog{background:linear-gradient(180deg,#1a2132,#10141c);border-radius:var(--r-xl)}
 
 /* чат: «таблетки» на всю ширину, симетрично (вх./вих. однакової ширини) */
 html[data-fog="on"] body[data-theme="dark"] .chat-msg-row .chat-bubble,
 html[data-fog="on"] body[data-theme="dark"] .chat-msg-row .chat-bubble-wrap{flex:1;max-width:none;min-width:0}
 html[data-fog="on"] body[data-theme="dark"] .chat-bubble-wrap .chat-bubble{width:100%}
-html[data-fog="on"] body[data-theme="dark"] .chat-bubble{border-radius:99px;padding:10px 20px;text-align:center}
-html[data-fog="on"] body[data-theme="dark"] .bubble-in{border-radius:99px}
+html[data-fog="on"] body[data-theme="dark"] .chat-bubble{border-radius:var(--r-full);padding:10px 20px;text-align:center}
+html[data-fog="on"] body[data-theme="dark"] .bubble-in{border-radius:var(--r-full)}
 html[data-fog="on"] body[data-theme="dark"] .bubble-out{background:linear-gradient(135deg,rgba(96,165,250,.28),rgba(129,140,248,.18));border:1px solid rgba(147,197,253,.4);box-shadow:var(--shadow)}
 html[data-fog="on"] body[data-theme="dark"] .chat-bubble .bubble-time{text-align:center}
 html[data-fog="on"] body[data-theme="dark"] .chat-sender-name{text-align:center;width:100%;padding-left:0}
 
 /* 3D-тренажер: кнопка в підвалі й шапка екрана /trainer */
-html[data-fog="on"] body[data-theme="dark"] .footer-install-btn{background:var(--fog-glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow)}
+html[data-fog="on"] body[data-theme="dark"] .footer-install-btn{background:var(--fog-glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow)}
 html[data-fog="on"] body[data-theme="dark"] .trainer-bar{background:linear-gradient(180deg,rgba(16,20,28,.9) 60%,rgba(16,20,28,.7)) !important;border-bottom:1px solid var(--border);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
-html[data-fog="on"] body[data-theme="dark"] .trainer-back{background:var(--fog-glass) !important;border:1px solid var(--border) !important;border-radius:14px !important;color:var(--acc-hi) !important}
+html[data-fog="on"] body[data-theme="dark"] .trainer-back{background:var(--fog-glass) !important;border:1px solid var(--border) !important;border-radius:var(--r-md) !important;color:var(--acc-hi) !important}
