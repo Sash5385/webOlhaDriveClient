@@ -215,6 +215,8 @@ const scenarios = {
     const p = await newPage(browser, errs)
     await login(p)
     await p.evaluate(() => { const b = document.createElement('button'); b.textContent = 'Кнопка-пустушка'; b.style.cssText = 'position:fixed;top:0;left:0;z-index:99999'; document.body.appendChild(b) })
+    // Чекаємо, поки сторінка «затихне» (тема, календар догружаються після входу) — інакше їхні зміни DOM сховають мертвий клік
+    await p.evaluate(() => new Promise(r => { let t; const mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(done, 1000) }); const done = () => { mo.disconnect(); r() }; mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true }); t = setTimeout(done, 1000); setTimeout(done, 10000) }))
     await p.getByText('Кнопка-пустушка').click()
     await p.waitForFunction(() => !window.__actionGuardPending, null, { timeout: 10000 })
     let log = await p.evaluate(() => window.__actionGuardLog || [])
