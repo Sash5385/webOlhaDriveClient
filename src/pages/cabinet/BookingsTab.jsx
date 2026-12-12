@@ -5,6 +5,7 @@ import { useToast } from '../../hooks/useToast'
 import { useBackClose } from '../../hooks/useBackButton'
 import { confirmAttendance, cancelBooking, createBooking, markSlotsUnavailable, claimSlot, unclaimSlot, saveStudentNote, subscribeSlotsForDate, getAdminSettings, getAdminServices, subscribeMonthAvailability } from '../../firebase/db'
 import { parseYMD, getMonthShort, getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, formatDateLabel } from '../../utils/date'
+import { isBlockedByLunchOn } from '../../utils/lunch'
 import { googleCalendarLink, downloadICS, onGoogleCalendarClick } from '../../utils/calendar'
 import './BookingsTab.css'
 import './BookTab.css'
@@ -69,12 +70,9 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
     return unsub
   }, [selectedDate])
 
+  // Обід саме обраного дня (обід на дату → розклад дня → загальний), як у записі й адмінці
   function isBlockedByLunch(time) {
-    if (!adminSettings.lunchEnabled) return false
-    const [h, m] = time.split(':').map(Number)
-    const startMin = h * 60 + m
-    const endMin = startMin + durationHours * 60
-    return startMin < adminSettings.lunchEnd * 60 && endMin > adminSettings.lunchStart * 60
+    return isBlockedByLunchOn(adminSettings, selectedDate ? formatDateYMD(selectedDate) : null, time, durationHours)
   }
 
   function wouldOverlap(time) {
@@ -104,7 +102,7 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
     .sort((a, b) => (a.time || '').localeCompare(b.time || ''))
     .map(s => ({
       ...s,
-      lunchBlocked: isBlockedByLunch(s.time),
+      lunchBlocked: !s.lunchOverride && isBlockedByLunch(s.time),
       overlapBlocked: s.available !== false && wouldOverlap(s.time),
       cutoffBlocked: s.available !== false && isCutoffBlocked(s.time),
     }))

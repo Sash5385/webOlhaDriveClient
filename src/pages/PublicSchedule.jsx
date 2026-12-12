@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { subscribeSlotsForDate, getAdminSettings, subscribeMonthAvailability } from '../firebase/db'
 import { getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, formatDateLabel } from '../utils/date'
+import { isBlockedByLunchOn } from '../utils/lunch'
 import { pluralize } from '../utils/format'
 import { useTheme } from '../hooks/useTheme'
 import './cabinet/BookTab.css'
@@ -43,12 +44,9 @@ export default function PublicSchedule({ onBook }) {
     return unsub
   }, [viewMonth])
 
+  // Обід саме обраного дня (обід на дату → розклад дня → загальний) — src/utils/lunch.js
   function isBlockedByLunch(slotTime, durationHours) {
-    if (!adminSettings.lunchEnabled) return false
-    const [h, m] = slotTime.split(':').map(Number)
-    const startMin = h * 60 + m
-    const endMin = startMin + durationHours * 60
-    return startMin < adminSettings.lunchEnd * 60 && endMin > adminSettings.lunchStart * 60
+    return isBlockedByLunchOn(adminSettings, selectedDate ? formatDateYMD(selectedDate) : null, slotTime, durationHours)
   }
 
   function wouldOverlapTaken(slotTime, durationHours) {
@@ -106,7 +104,7 @@ export default function PublicSchedule({ onBook }) {
         ...slot,
         slotDurMin,
         isCustomDur,
-        lunchBlocked:   isBlockedByLunch(slot.time, duration),
+        lunchBlocked:   !slot.lunchOverride && isBlockedByLunch(slot.time, duration),
         overlapBlocked: slot.available !== false && (isCustomDur ? duration * 60 !== slotDurMin : wouldOverlapTaken(slot.time, duration)),
       }
     })

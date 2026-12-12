@@ -2,6 +2,7 @@ import { RAD } from "../../radius.js";
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { subscribeSlotsForDate, createBooking, joinQueue, leaveQueue, subscribeQueueCounts, subscribeMyQueueEntry, getAdminSettings, getAdminServices, markSlotsUnavailable, claimSlot, unclaimSlot, claimReservedSlot, setViewingSlot, clearViewingSlot, subscribeMonthAvailability } from '../../firebase/db'
 import { getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, parseYMD } from '../../utils/date'
+import { lunchForDate, isBlockedByLunchOn } from '../../utils/lunch'
 import { getInitials, pluralize } from '../../utils/format'
 import { useToast } from '../../hooks/useToast'
 import { useCalendarSync, takeCalHint } from '../../hooks/useCalendarSync'
@@ -124,24 +125,13 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
     })
   }, [])
 
+  // Обід саме цього дня (обід на дату → розклад дня → загальний) — src/utils/lunch.js
   function getLunchForDate(date) {
-    if (!date) return { lunchEnabled: adminSettings.lunchEnabled, lunchStart: adminSettings.lunchStart || 12, lunchEnd: adminSettings.lunchEnd || 13 }
-    const dateStr = formatDateYMD(date)
-    const ov = (adminSettings.dateOverrides || []).find(o => o.date === dateStr)
-    if (ov && ov.type !== 'closed') return { lunchEnabled: ov.lunchEnabled ?? adminSettings.lunchEnabled, lunchStart: ov.lunchStart ?? adminSettings.lunchStart ?? 12, lunchEnd: ov.lunchEnd ?? adminSettings.lunchEnd ?? 13 }
-    const dow = (date.getDay() + 6) % 7
-    const ws = (adminSettings.weekSchedule || [])[dow]
-    if (ws) return { lunchEnabled: ws.lunchEnabled ?? true, lunchStart: ws.lunchStart ?? 12, lunchEnd: ws.lunchEnd ?? 13 }
-    return { lunchEnabled: adminSettings.lunchEnabled, lunchStart: adminSettings.lunchStart || 12, lunchEnd: adminSettings.lunchEnd || 13 }
+    return lunchForDate(adminSettings, date ? formatDateYMD(date) : null)
   }
 
   function isBlockedByLunch(slotTime, durHours) {
-    const { lunchEnabled, lunchStart, lunchEnd } = getLunchForDate(selectedDate)
-    if (!lunchEnabled) return false
-    const [h, m] = slotTime.split(':').map(Number)
-    const startMin = h * 60 + m
-    const endMin = startMin + durHours * 60
-    return startMin < lunchEnd * 60 && endMin > lunchStart * 60
+    return isBlockedByLunchOn(adminSettings, selectedDate ? formatDateYMD(selectedDate) : null, slotTime, durHours)
   }
 
   function overlapsMyBooking(dateStr, slotTime, durHours) {
