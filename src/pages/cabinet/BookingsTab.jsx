@@ -3,10 +3,12 @@ import { useState, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useToast } from '../../hooks/useToast'
 import { useBackClose } from '../../hooks/useBackButton'
-import { confirmAttendance, cancelBooking, createBooking, markSlotsUnavailable, claimSlot, unclaimSlot, saveStudentNote, subscribeSlotsForDate, getAdminSettings, getAdminServices, subscribeMonthAvailability } from '../../firebase/db'
+import { confirmAttendance, cancelBooking, createBooking, markSlotsUnavailable, claimSlot, unclaimSlot, saveStudentNote, subscribeSlotsForDate, getAdminSettings, getAdminServices, subscribeMonthAvailability, sendStudentMessage } from '../../firebase/db'
 import { parseYMD, getMonthShort, getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, formatDateLabel } from '../../utils/date'
 import { isBlockedByLunchOn } from '../../utils/lunch'
 import { googleCalendarLink, downloadICS, onGoogleCalendarClick } from '../../utils/calendar'
+import { useWeekWeather } from '../../utils/weather'
+import { WeatherIcon } from '../../utils/weatherIcon'
 import './BookingsTab.css'
 import './BookTab.css'
 import { dbFail } from '../../errorReporter'
@@ -330,6 +332,24 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
   )
 }
 
+// «Запізнююсь» — учень одним натиском пише інструктору в чат (пуш інструктору шле onStudentMessage).
+const LATE_MINUTES = [5, 10, 15, 20]
+
+// Відгук у Google: картку ховаємо назавжди після переходу і на 30 днів після «Не зараз»
+const GREVIEW_KEY = uid => `googleReview:${uid}`
+function googleReviewHidden(uid) {
+  try {
+    const v = JSON.parse(localStorage.getItem(GREVIEW_KEY(uid)) || 'null')
+    if (!v) return false
+    if (v.done) return true
+    return typeof v.snoozeUntil === 'number' && Date.now() < v.snoozeUntil
+  } catch { return false }
+}
+function setGoogleReviewState(uid, v) {
+  try { localStorage.setItem(GREVIEW_KEY(uid), JSON.stringify(v)) } catch { /* приватний режим */ }
+}
+function snoozeGoogleReview(uid) { setGoogleReviewState(uid, { snoozeUntil: Date.now() + 30 * 86400000 }) }
+
 // ─── MAIN ────────────────────────────────────────────────────────
 export default function BookingsTab({ user, profile, bookingsData }) {
   const { upcoming, completed, loading } = bookingsData
@@ -340,6 +360,10 @@ export default function BookingsTab({ user, profile, bookingsData }) {
   const [noteOpenId, setNoteOpenId] = useState(null)
   const [noteDraft, setNoteDraft] = useState('')
   const [confirmingId, setConfirmingId] = useState(null) // запис, присутність на якому саме підтверджується
+  const [lateSent, setLateSent] = useState(null) // { id, min } — кому і на скільки вже повідомили про запізнення
+  const [lateSending, setLateSending] = useState(false)
+  const [gReviewHidden, setGReviewHidden] = useState(() => googleReviewHidden(user?.uid))
+  const weather = useWeekWeather()
 
   // Перехід із push-нагадування (?confirm=<id>) — прокрутити до запису з кнопкою «Підтверджую»
   useEffect(() => {
@@ -363,6 +387,26 @@ export default function BookingsTab({ user, profile, bookingsData }) {
   }, [])
 
   const changeWindowHours = adminSettings.minChangeHours ?? 24
+
+  const sendLate = async (b, min) => {
+    if (lateSending) return
+    setLateSending(true)
+    try {
+      await sendStudentMessage(user.uid, `⏱ Запізнююсь на ${min} хв на урок о ${b.time}. Вибачте!`)
+      setLateSent({ id: b.id, min })
+      showToast('Інструктора повідомлено')
+    } catch {
+      showToast('Не вдалося надіслати', 'error')
+    } finally {
+      setLateSending(false)
+    }
+  }
+
+  const googleReviewUrl = typeof adminSettings.googleReviewUrl === 'string' && /^https:\/\//i.test(adminSettings.googleReviewUrl)
+    ? adminSettings.googleReviewUrl : ''
+  const googleReviewAfter = Number(adminSettings.googleReviewAfter) > 0 ? Number(adminSettings.googleReviewAfter) : 5
+  const lessonsDone = completed.filter(b => b.status === 'confirmed').length
+  const showGoogleReview = !!googleReviewUrl && !gReviewHidden && lessonsDone >= googleReviewAfter
 
   const showToast = (msg, type = 'success') => {
     setToast({ msg, type })
@@ -414,8 +458,13 @@ export default function BookingsTab({ user, profile, bookingsData }) {
           <div className="booking-mon">{getMonthShort(d.getMonth())}</div>
         </div>
         <div className="booking-body">
-          <div className="booking-time">
-            {b.time}{endTime ? ` — ${endTime}` : ''}
+          <div className="booking-time" style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}>
+            <span>{b.time}{endTime ? ` — ${endTime}` : ''}</span>
+            {!isPast && b.status !== 'cancelled' && weather[b.date] && (
+              <span data-testid={`weather-${b.id}`} style={{display:'inline-flex',alignItems:'center',gap:5,fontSize:12,fontWeight:700,whiteSpace:'nowrap'}}>
+                <WeatherIcon kind={weather[b.date].kind} size={18}/>{weather[b.date].rangeText}
+              </span>
+            )}
           </div>
           <div className="booking-type">
             {b.serviceType === 'school' ? '🎓' : '🚙'} {b.serviceName} · {b.durationHours || 1} год
@@ -431,6 +480,27 @@ export default function BookingsTab({ user, profile, bookingsData }) {
             })()}
           </div>
           <div className="booking-meta">📍 Верховинна, 44</div>
+          {!isPast && b.status !== 'cancelled' && hoursUntilLesson(b) <= 3 && hoursUntilLesson(b) > -(b.durationHours || 1) && (
+            <div data-testid="late-row" style={{marginTop:6}}>
+              <div style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
+                <span style={{fontSize:12,fontWeight:800,color:'var(--text)',marginRight:2}}>⏱ Запізнююсь</span>
+                {LATE_MINUTES.map(min => {
+                  const sent = lateSent?.id === b.id && lateSent.min === min
+                  return (
+                    <button key={min} data-testid={`late-${min}`} disabled={lateSending} onClick={() => sendLate(b, min)} style={{
+                      padding:'7px 11px',borderRadius:RAD.sm,border:'1px solid rgba(255,255,255,0.12)',cursor:'pointer',fontFamily:'inherit',
+                      fontSize:12,fontWeight:800,
+                      background: sent ? 'rgba(76,175,80,0.18)' : 'rgba(251,191,36,0.1)',
+                      color: sent ? '#4caf50' : 'var(--text)',
+                    }}>{min} хв</button>
+                  )
+                })}
+              </div>
+              {lateSent?.id === b.id && (
+                <div style={{fontSize:11,color:'var(--dim)',marginTop:5}}>Інструктор отримав: запізнююсь на {lateSent.min} хв</div>
+              )}
+            </div>
+          )}
           {(b.status === 'confirmed' || b.status === 'cancelled') && (
             <div className={`booking-status ${statusClass}`}>{statusText}</div>
           )}
@@ -551,6 +621,24 @@ export default function BookingsTab({ user, profile, bookingsData }) {
         </div>
       ) : (
         <>
+          {showGoogleReview && (
+            <div data-testid="google-review-card" style={{borderRadius:RAD.lg,background:'rgba(251,191,36,0.08)',border:'1px solid rgba(251,191,36,0.3)',padding:'14px 16px',marginBottom:16}}>
+              <div style={{fontSize:14,fontWeight:800,color:'var(--text)',marginBottom:4}}>Подобаються уроки?</div>
+              <div style={{fontSize:12,color:'var(--dim)',lineHeight:1.45,marginBottom:10}}>Залиште, будь ласка, відгук на Google Картах. Це допомагає іншим знайти інструктора.</div>
+              <div style={{display:'flex',gap:8}}>
+                <a data-testid="google-review-go" href={googleReviewUrl} target="_blank" rel="noopener noreferrer"
+                  onClick={() => { setGoogleReviewState(user.uid, { done: true }); setGReviewHidden(true) }}
+                  style={{flex:1,textAlign:'center',padding:'9px 12px',borderRadius:RAD.sm,background:'linear-gradient(145deg,#fbbf24,#d97706)',color:'#1f1300',fontSize:13,fontWeight:800,textDecoration:'none'}}>
+                  Залишити відгук
+                </a>
+                <button data-testid="google-review-later"
+                  onClick={() => { snoozeGoogleReview(user.uid); setGReviewHidden(true) }}
+                  style={{padding:'9px 12px',borderRadius:RAD.sm,border:'1px solid rgba(255,255,255,0.12)',background:'transparent',color:'var(--dim)',fontSize:13,fontWeight:700,fontFamily:'inherit',cursor:'pointer'}}>
+                  Не зараз
+                </button>
+              </div>
+            </div>
+          )}
           {upcoming.length > 0 && (
             <>
               <div className="section-title" style={{ fontSize: 14, fontWeight: 800, color: '#fff', textAlign: 'center' }}>Найближчі</div>

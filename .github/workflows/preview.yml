@@ -1,0 +1,64 @@
+name: Preview (тимчасове посилання)
+
+# Крупні зміни інтерфейсу: push у гілку `preview` (канал client-preview) або `preview/<назва>`
+# (канал client-extras), чи ручний запуск → клієнт на тимчасовому посиланні
+# Firebase Hosting (preview channel, 7 днів). Прод не чіпається.
+# УВАГА: превʼю працює з РЕАЛЬНОЮ базою — дії в ньому справжні (записи, переноси, чат).
+on:
+  push:
+    branches:
+      - preview
+      - 'preview/**'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Канал превʼю (окремий, щоб не перетерти чуже превʼю)"
+        required: false
+        default: "client-preview"
+
+jobs:
+  e2e:
+    uses: ./.github/workflows/e2e.yml
+
+  preview:
+    needs: e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run lint
+
+      - run: npm test
+
+      - name: Версія (vДД.ММ.N за Києвом, N — коміти за день)
+        run: |
+          D=$(TZ=Europe/Kyiv date +%d.%m)
+          N=$(git rev-list --count --since="$(TZ=Europe/Kyiv date +%Y-%m-%d) 00:00 $(TZ=Europe/Kyiv date +%z)" HEAD)
+          [ "$N" -gt 0 ] || N=1
+          sed -i -E "s/(APP_VERSION *= *\")[^\"]*\"/\1v$D.$N\"/" src/version.js
+          cat src/version.js
+
+      - run: npm run build
+
+      - name: Deploy preview channel
+        id: deploy
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          channelId: ${{ inputs.channel || (github.ref_name == 'preview' && 'client-preview') || 'client-extras' }}
+          expires: 7d
+          projectId: ${{ secrets.FIREBASE_PROJECT_ID }}
+
+      - name: Посилання
+        run: |
+          echo "### Превʼю: ${{ steps.deploy.outputs.details_url }}" >> "$GITHUB_STEP_SUMMARY"
