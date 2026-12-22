@@ -232,7 +232,7 @@ body.install-banner-on .cab-content:not(.cab-content--chat) {
     width: calc(100% - 48px);
     height: calc(var(--app-h, 100dvh) - 32px);
     margin: 16px auto;
-    border-radius: 28px;
+    border-radius: var(--r-xl);
     border: 1px solid var(--border);
   }
   .cab-topbar { padding: 10px 16px; }
