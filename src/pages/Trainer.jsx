@@ -71,6 +71,7 @@ export default function Trainer({ user }) {
         title="3D-тренажер маршрутів"
         src="/trainer/index.html"
         allow="autoplay"
+        onLoad={() => { /* фокус у тренажер — клавіатура ПК працює одразу, без кліку по сцені */ try { frameRef.current?.focus(); frameRef.current?.contentWindow?.focus() } catch { /* без фокусу — працює після кліку */ } }}
         style={{ flex: 1, minHeight: 0, width: '100%', border: 0, display: 'block' }}
       />
     </div>
