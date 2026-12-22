@@ -218,3 +218,26 @@ body.install-banner-on .cab-content:not(.cab-content--chat) {
   .cab-icon-btn svg { width: 15px; height: 15px; }
   .cab-title { font-size: 12px; padding: 0 4px; }
 }
+
+/* ═══ ПК / планшет ═══
+   ≥600px: кабінет — центрована колонка; нижня панель — у межах колонки, а не на всю ширину екрана
+   (правило з вищою специфічністю: базове .botnav { position: fixed } стоїть нижче за медіазапит і перебивало його).
+   ≥900px: ширша колонка з полями від країв вікна, скруглена «картка» по центру. */
+@media (min-width: 600px) {
+  .cabinet-page > .botnav { position: absolute; left: 0; right: 0; bottom: 0; padding-left: 10px; padding-right: 10px; }
+}
+@media (min-width: 900px) {
+  .cabinet-page {
+    max-width: 640px;
+    width: calc(100% - 48px);
+    height: calc(var(--app-h, 100dvh) - 32px);
+    margin: 16px auto;
+    border-radius: 28px;
+    border: 1px solid var(--border);
+  }
+  .cab-topbar { padding: 10px 16px; }
+  .cab-content { padding-left: 20px; padding-right: 20px; }
+  .cabinet-page > .botnav { padding: 0 16px 14px; }
+  /* Календар: кружечки днів фіксованого розміру, щоб місяць не розтягувався на пів екрана */
+  .cabinet-page .cal-day { aspect-ratio: auto; width: 46px; height: 46px; justify-self: center; }
+}
