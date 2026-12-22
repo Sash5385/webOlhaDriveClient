@@ -2,7 +2,7 @@ name: Preview (тимчасове посилання)
 
 # Крупні зміни інтерфейсу: push у гілку `preview` (канал client-preview) або `preview/<назва>`
 # (канал client-extras), чи ручний запуск → клієнт на тимчасовому посиланні
-# Firebase Hosting (preview channel, 7 днів). Прод не чіпається.
+# Firebase Hosting (один постійний канал «client-preview» — та сама адреса, вхід зберігається; 30 днів від останнього превʼю). Прод не чіпається.
 # УВАГА: превʼю працює з РЕАЛЬНОЮ базою — дії в ньому справжні (записи, переноси, чат).
 on:
   push:
@@ -10,11 +10,6 @@ on:
       - preview
       - 'preview/**'
   workflow_dispatch:
-    inputs:
-      channel:
-        description: "Канал превʼю (окремий, щоб не перетерти чуже превʼю)"
-        required: false
-        default: "client-preview"
 
 jobs:
   e2e:
@@ -55,8 +50,8 @@ jobs:
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          channelId: ${{ inputs.channel || (github.ref_name == 'preview' && 'client-preview') || 'client-extras' }}
-          expires: 7d
+          channelId: client-preview
+          expires: 30d
           projectId: ${{ secrets.FIREBASE_PROJECT_ID }}
 
       - name: Посилання
