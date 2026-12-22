@@ -8,6 +8,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-bottom: 12px; /* правило: вікна не злипаються */
 }
 
 .banner-center { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; }

@@ -34,7 +34,8 @@ module.exports = function DETECT(withContrast) {
     const s = css(el), r = el.getBoundingClientRect()
     if (r.height < 24 || r.width < 60 || s.position === 'absolute' || s.position === 'fixed') return false
     const bg = s.backgroundColor, hasBg = bg && bg !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(bg)
-    const hasBorder = ['Top', 'Bottom', 'Left', 'Right'].some(k => parseFloat(s['border' + k + 'Width']) > 0 && !/rgba\([^)]*,\s*0\)$/.test(s['border' + k + 'Color']))
+    // рамка лише з 1–2 боків — це розділювач рядків, а не вікно
+    const hasBorder = ['Top', 'Bottom', 'Left', 'Right'].filter(k => parseFloat(s['border' + k + 'Width']) > 0 && !/rgba\([^)]*,\s*0\)$/.test(s['border' + k + 'Color'])).length >= 3
     return hasBg || hasBorder || (s.boxShadow && s.boxShadow !== 'none') || (s.backgroundImage && s.backgroundImage !== 'none')
   }
   const seen = new Set()
@@ -43,6 +44,9 @@ module.exports = function DETECT(withContrast) {
     let sib = el.nextElementSibling
     while (sib && !visible(sib)) sib = sib.nextElementSibling
     if (!sib || !isBox(sib)) continue
+    // частини одного вікна (батько — вікно з обрізанням по краю) не рахуємо
+    const par = el.parentElement
+    if (par && isBox(par) && css(par).overflow === 'hidden' && parseFloat(css(par).borderTopLeftRadius) > 0) continue
     const a = el.getBoundingClientRect(), b = sib.getBoundingClientRect()
     if (a.bottom < 0 || a.top > innerHeight) continue
     const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left), overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
