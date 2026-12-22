@@ -1,5 +1,5 @@
 // Детектор проблем верстки для npm run audit:ui — виконується в браузері (page.evaluate).
-// Шукає: текст, обрізаний без «…», вихід за екран, ширшу за екран сторінку і (AUDIT_CONTRAST=1) низький контраст.
+// Шукає: текст, обрізаний без «…», вихід за екран, злиплі вікна й кнопки, ширшу за екран сторінку і (AUDIT_CONTRAST=1) низький контраст.
 // Текст, обрізаний з «…» (text-overflow: ellipsis у нього чи в предка), вважається нормою.
 module.exports = function DETECT(withContrast) {
   const vw = innerWidth, out = []
@@ -27,6 +27,30 @@ module.exports = function DETECT(withContrast) {
     let a = el, skip = false
     while (a && a !== document.body) { const as = css(a); if (scrollable(as) || as.textOverflow === 'ellipsis' || as.position === 'fixed' && a !== el) { skip = true; break } a = a.parentElement }
     if (!skip && (tr.right > vw + 1 || tr.left < -1)) out.push(['ЗА ЕКРАНОМ', name(el) + ` [${Math.round(tr.left)}..${Math.round(tr.right)} з ${vw}]`])
+  }
+  // 3) вікна/картки/кнопки злиплися: два сусідні «блоки» (фон, рамка чи тінь) без відступу між собою
+  const isBox = el => {
+    if (!visible(el) || el instanceof SVGElement) return false
+    const s = css(el), r = el.getBoundingClientRect()
+    if (r.height < 24 || r.width < 60 || s.position === 'absolute' || s.position === 'fixed') return false
+    const bg = s.backgroundColor, hasBg = bg && bg !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(bg)
+    const hasBorder = ['Top', 'Bottom', 'Left', 'Right'].some(k => parseFloat(s['border' + k + 'Width']) > 0 && !/rgba\([^)]*,\s*0\)$/.test(s['border' + k + 'Color']))
+    return hasBg || hasBorder || (s.boxShadow && s.boxShadow !== 'none') || (s.backgroundImage && s.backgroundImage !== 'none')
+  }
+  const seen = new Set()
+  for (const el of document.querySelectorAll('body *')) {
+    if (!isBox(el)) continue
+    let sib = el.nextElementSibling
+    while (sib && !visible(sib)) sib = sib.nextElementSibling
+    if (!sib || !isBox(sib)) continue
+    const a = el.getBoundingClientRect(), b = sib.getBoundingClientRect()
+    if (a.bottom < 0 || a.top > innerHeight) continue
+    const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left), overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+    const gapY = b.top - a.bottom, gapX = b.left - a.right
+    const stuck = (overlapX > 20 && gapY > -1 && gapY < 4) || (overlapY > 10 && gapX > -1 && gapX < 4)
+    if (!stuck) continue
+    const k = name(el) + ' + ' + name(sib); if (seen.has(k)) continue; seen.add(k)
+    out.push(['ЗЛИПЛИСЬ', `${name(el)} ↔ ${name(sib)} [відступ ${Math.round(gapY > -1 && overlapX > 20 ? gapY : gapX)}px]`])
   }
   if (document.documentElement.scrollWidth > vw + 1) out.push(['СТОРІНКА ШИРША ЗА ЕКРАН', `${document.documentElement.scrollWidth} > ${vw}`])
   if (withContrast) {
