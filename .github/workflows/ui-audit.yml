@@ -6,7 +6,11 @@ on:
   push:
     branches:
       - main
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      widths:
+        description: 'Ширини екрана через кому (px)'
+        default: '430'
 
 concurrency:
   group: ui-audit
@@ -35,9 +39,9 @@ jobs:
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
 
-      - name: Аудит верстки (430 px)
+      - name: Аудит верстки (${{ inputs.widths || '430' }} px)
         env:
-          AUDIT_WIDTHS: '430'
+          AUDIT_WIDTHS: ${{ inputs.widths || '430' }}
         run: npm run audit:ui
 
       - uses: actions/upload-artifact@v4

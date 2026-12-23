@@ -28,6 +28,9 @@ async function seedRich() {
   await bk('c2', d2, '14:00', { status: 'pending' })
   await bk('c3', d2, '16:00', { status: 'cancelled', cancelledBy: 'student' })
   await bk('c4', dm, '09:00', { status: 'completed', lessonRating: 4, lessonNote: 'Добре тримаєш смугу, але треба впевненіше на кільці й уважніше до дзеркал при перестроюванні' })
+  // урок сьогодні за ~2 год: картка «Наступний урок» з кнопками «Запізнююсь» (видно за 3 год до початку)
+  const soon = new Date(Date.now() + 2 * 3600e3)
+  if (soon.getDate() === new Date().getDate()) await bk('c0', L.dayPlus(0), String(soon.getHours()).padStart(2, '0') + ':00')
   await L.put(`timeslots/${d1}/slot1000`, { time: '10:00', available: false, bookedBy: UID, bookingStart: true })
   await L.put(`chats/${UID}`, { m1: { from: 'student', text: 'Добрий день! Чи можна перенести завтрашній урок на пізніший час, бо я затримуюсь на роботі до сьомої?', time: '10:01', ts: Date.now() - 6e5 }, m2: { from: 'admin', text: 'Так, давайте о 18:00 — підходьте до заправки', time: '10:05', ts: Date.now() - 3e5 } })
   await L.put(`notifications/${UID}`, { n1: { title: '🚗 Нагадування про урок', body: `Завтра о 10:00 — ${LONG_SVC}`, ts: Date.now() - 1e5, type: 'reminder' }, n2: { title: '✅ Запис підтверджено', body: 'Інструктор підтвердив ваш запис', ts: Date.now() - 9e5, type: 'confirm' } })
@@ -74,6 +77,18 @@ async function step(tag, fn) {
           const days = p.locator('[data-testid^="day-"]:not([disabled])')
           if (!(await days.count())) return
           await days.nth(Math.min(2, (await days.count()) - 1)).click(); await p.waitForTimeout(900); await shot(p, `${pre}-cab-book-day`)
+        })
+        if (t === 'bookings') await step(`${tag}-cancel`, async () => {
+          const c = p.locator('[data-testid="cancel-btn"]:not([disabled])').first()
+          if (!(await c.count())) return
+          await c.scrollIntoViewIfNeeded(); await c.click(); await p.waitForTimeout(500); await shot(p, `${tag}-cancel`)
+          const no = p.getByRole('button', { name: 'Ні', exact: true }).first(); if (await no.count()) await no.click()
+        })
+        if (t === '') await step(`${pre}-cab-book-slot`, async () => {
+          const s = p.locator('[data-testid^="slot-"]:not([disabled])')
+          if (!(await s.count())) return
+          await s.first().click(); await p.waitForTimeout(800); await shot(p, `${pre}-cab-book-slot`)
+          await p.keyboard.press('Escape')
         })
         if (['bookings', 'profile', 'settings'].includes(t)) await step(`${tag}-bottom`, async () => { await p.evaluate(() => window.scrollTo(0, 1e5)); await shot(p, `${tag}-bottom`) })
       }

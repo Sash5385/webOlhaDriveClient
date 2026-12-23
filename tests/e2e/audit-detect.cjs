@@ -1,5 +1,5 @@
 // Детектор проблем верстки для npm run audit:ui — виконується в браузері (page.evaluate).
-// Шукає: текст, обрізаний без «…», вихід за екран, злиплі вікна й кнопки, ширшу за екран сторінку і (AUDIT_CONTRAST=1) низький контраст.
+// Шукає: текст, обрізаний без «…», текст, що вилазить за кнопку чи обрізаний «…» у кнопці, вихід за екран, злиплі вікна й кнопки, ширшу за екран сторінку і (AUDIT_CONTRAST=1) низький контраст.
 // Текст, обрізаний з «…» (text-overflow: ellipsis у нього чи в предка), вважається нормою.
 module.exports = function DETECT(withContrast) {
   const vw = innerWidth, out = []
@@ -55,6 +55,41 @@ module.exports = function DETECT(withContrast) {
     if (!stuck) continue
     const k = name(el) + ' + ' + name(sib); if (seen.has(k)) continue; seen.add(k)
     out.push(['ЗЛИПЛИСЬ', `${name(el)} ↔ ${name(sib)} [відступ ${Math.round(gapY > -1 && overlapX > 20 ? gapY : gapX)}px]`])
+  }
+  // 6) текст вилазить за межі кнопки, чипа чи вкладки (overflow: visible — нічого не ріже, текст просто виходить за край)
+  //    або обрізаний «…» усередині кнопки (напр. «Скасу…») — правило: підпис має влазити цілком
+  const CTL = 'button, [role="tab"], [role="button"], a'
+  const ctlOf = el => {
+    const c = el.closest(CTL)
+    if (c && (c.tagName !== 'A' || isBox(c))) return c
+    let a = el
+    for (let i = 0; i < 3 && a && a !== document.body; i++, a = a.parentElement) {
+      if (!isBox(a)) continue
+      const q = a.getBoundingClientRect()
+      return q.height <= 72 && q.width <= vw * 0.6 ? a : null // маленька плитка/чип; великі вікна не чіпаємо
+    }
+    return null
+  }
+  const seenCtl = new Set()
+  for (const el of document.querySelectorAll('body *')) {
+    if (['SCRIPT', 'STYLE', 'OPTION', 'INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el instanceof SVGElement) continue
+    if (!ownText(el) || !visible(el)) continue
+    const box = ctlOf(el); if (!box || seenCtl.has(box) || !visible(box)) continue
+    const b = box.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) continue
+    const bs = css(box)
+    let tl = Infinity, trr = -Infinity, tt = Infinity, tb = -Infinity
+    for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) {
+      const rg = document.createRange(); rg.selectNodeContents(n)
+      for (const q of rg.getClientRects()) { if (q.width < 0.5) continue; tl = Math.min(tl, q.left); trr = Math.max(trr, q.right); tt = Math.min(tt, q.top); tb = Math.max(tb, q.bottom) }
+    }
+    if (!isFinite(tl)) continue
+    const L = b.left + parseFloat(bs.borderLeftWidth), R = b.right - parseFloat(bs.borderRightWidth)
+    const T = b.top + parseFloat(bs.borderTopWidth), B = b.bottom - parseFloat(bs.borderBottomWidth)
+    if (trr > R + 0.5 || tl < L - 0.5 || tb > B + 2 || tt < T - 2) { seenCtl.add(box); out.push(['ВИЛАЗИТЬ ЗА КНОПКУ', name(box) + ` [текст ${Math.round(tl)}..${Math.round(trr)}, кнопка ${Math.round(L)}..${Math.round(R)}]`]); continue }
+    // «…» у самому елементі чи предку до кнопки включно
+    let a = el, cut = false
+    while (a) { const as = css(a); if (as.textOverflow === 'ellipsis' && a.scrollWidth > a.clientWidth + 1) { cut = true; break } if (a === box) break; a = a.parentElement }
+    if (cut) { seenCtl.add(box); out.push(['ОБРІЗАНО «…» У КНОПЦІ', name(box)]) }
   }
   if (document.documentElement.scrollWidth > vw + 1) out.push(['СТОРІНКА ШИРША ЗА ЕКРАН', `${document.documentElement.scrollWidth} > ${vw}`])
   if (withContrast) {
