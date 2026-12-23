@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useBackClose } from '../../hooks/useBackButton'
 import { submitReview } from '../../firebase/db'
 import './BookTab.css'
+import { pluralize } from '../../utils/format'
 
 const STARS = [1, 2, 3, 4, 5]
 
@@ -47,7 +48,7 @@ export default function ReviewModal({ user, profile, booking, onClose, onDone })
             <button
               key={n}
               onClick={() => setRating(n)}
-              aria-label={`${n} зірок`}
+              aria-label={`${n} ${pluralize(n, ['зірка', 'зірки', 'зірок'])}`}
               style={{
                 background: 'none', border: 'none', cursor: 'pointer', padding: 2,
                 fontSize: 32, lineHeight: 1,
