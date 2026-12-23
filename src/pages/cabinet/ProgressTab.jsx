@@ -4,6 +4,10 @@ import { ref, onValue } from "firebase/database";
 import { db } from "../../firebase/config";
 import { isBookingPast } from "../../firebase/db";
 import "./ProgressTab.css";
+import { pluralize } from '../../utils/format'
+
+// 1 година, 2 години, 5 годин; дробове (1,5) — «години»
+const hoursWord = n => Number.isInteger(n) ? pluralize(n, ['година', 'години', 'годин']) : 'години'
 
 const MANEUVER_LABELS = {
   rozvorot: "Розворот",
@@ -72,7 +76,7 @@ export default function ProgressTab({ user, profile, bookingsData }) {
           <div className="progress-title">Прогрес автошколи</div>
           <div className="progress-subtitle">
             {current < target
-              ? `Залишилось ${target - current} годин до завершення курсу`
+              ? `Залишилось ${target - current} ${hoursWord(target - current)} до завершення курсу`
               : "Курс завершено! Можеш записуватись на приватні уроки"}
           </div>
           {manualHours > 0 && (
