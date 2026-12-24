@@ -172,6 +172,42 @@ const scenarios = {
     await noErrors(errs, p); await p.close()
   },
 
+  async 'запрошення з черги: місце отримує лише перший'(browser) {
+    const day = await L.seed(); const errs = []; const key = `${day}_14:00`
+    await L.put(`queue/${key}/entries/${L.UID}`, { uid: L.UID, name: 'Тест Учень', phone: '+380501112233', studentType: 'private', durationHours: 1, status: 'offered', addedAt: 1 })
+    await L.put(`users/${L.UID}/queueOffers/${key}`, { date: day, time: '14:00', until: Date.now() + 18e5, slotKey: key })
+    const p = await newPage(browser, errs)
+    await login(p)
+    await p.getByTestId('offer-14:00').click()
+    await L.seedTakenByOther(day, '14:00') // інший запрошений встиг раніше
+    await p.getByTestId('offer-claim').click()
+    await p.getByText('це місце щойно зайняли').waitFor({ timeout: 8000 })
+    check(!(await L.read(`bookings/${L.UID}`)), 'місце зайняв інший — бронь не створено')
+    check((await L.read(`timeslots/${day}/slot1400`)).bookedBy === 'other-student', 'слот лишився за іншим учнем')
+    await L.put(`timeslots/${day}/slot1400`, { time: '14:00', available: true })
+    await p.getByTestId('offer-claim').click()
+    const list = Object.values((await L.waitDb(`bookings/${L.UID}`, v => !!v)) || {})
+    check(list.length === 1 && list[0].time === '14:00', 'місце вільне — запис створено')
+    check((await L.read(`timeslots/${day}/slot1400`)).bookedBy === L.UID, 'слот 14:00 зайнято цим учнем')
+    await p.close()
+  },
+  async 'мінімальний інтервал між записами'(browser) {
+    const day = await L.seed(); await L.seedBooking(day, '10:00'); await L.put('admin_settings/minBookingIntervalDays', 1); const errs = []
+    const p = await newPage(browser, errs)
+    await login(p)
+    await pickDay(p, `day-${day}`)
+    await p.getByTestId('slot-15:00').click()
+    await p.getByTestId('book-confirm').click()
+    await p.getByText('Можна мати лише один урок на день').waitFor({ timeout: 8000 })
+    check(Object.keys(await L.read(`bookings/${L.UID}`)).length === 1, 'другий урок у той самий день не створено')
+    check((await L.read(`timeslots/${day}/slot1500`)).available === true, 'слот 15:00 лишився вільним')
+    await pickDay(p, `day-${L.dayPlus(3)}`)
+    await p.getByTestId('slot-15:00').click()
+    await p.getByTestId('book-confirm').click()
+    await p.waitForSelector('[data-testid=success-close]', { timeout: 10000 })
+    check(Object.keys(await L.read(`bookings/${L.UID}`)).length === 2, 'наступного дня — можна')
+    await p.close()
+  },
   async 'заблокований учень не може записатись'(browser) {
     const day = await L.seed(); await L.put(`users/${L.UID}/blocked`, true); const errs = []
     const p = await newPage(browser, errs)

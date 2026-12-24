@@ -1,6 +1,7 @@
 import { RAD } from "../../radius.js";
+import { tooCloseToBookings, intervalMessage } from "../../utils/bookingInterval.js";
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { subscribeSlotsForDate, createBooking, joinQueue, leaveQueue, subscribeQueueCounts, subscribeMyQueueEntry, getAdminSettings, getAdminServices, markSlotsUnavailable, claimSlot, unclaimSlot, claimReservedSlot, setViewingSlot, clearViewingSlot, subscribeMonthAvailability } from '../../firebase/db'
+import { subscribeSlotsForDate, createBooking, joinQueue, leaveQueue, subscribeQueueCounts, subscribeMyQueueEntry, getAdminSettings, getAdminServices, markSlotsUnavailable, releaseSlotRange, claimSlot, unclaimSlot, claimReservedSlot, setViewingSlot, clearViewingSlot, subscribeMonthAvailability } from '../../firebase/db'
 import { getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, parseYMD } from '../../utils/date'
 import { lunchForDate, isBlockedByLunchOn } from '../../utils/lunch'
 import { getInitials, pluralize } from '../../utils/format'
@@ -321,6 +322,11 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
       showToast('Ви вже записані на цей час')
       return
     }
+    // Знімає обмеження «Без ліміту частоти записів» у картці учня
+    if (!profile?.noIntervalLimit && tooCloseToBookings(dateStr, [...(bookingsData.upcoming || []), ...(bookingsData.completed || [])], adminSettings.minBookingIntervalDays)) {
+      showToast(intervalMessage(adminSettings.minBookingIntervalDays))
+      return
+    }
     setSubmitting(true)
     try {
       const dateStr = formatDateYMD(selectedDate)
@@ -369,6 +375,18 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
         }
       }
       const bookedService = { ...baseService, name: `${stripDurationSuffix(baseService.name)} ${formatDur(durationHours * 60)}`.trim() }
+      // Спершу блокуємо ВЕСЬ час запису одним атомарним update (правила БД не дають
+      // зайняти чужий слот) — і лише потім створюємо бронь. Інакше при перетині з
+      // чужим записом бронь лишалась би створеною без заблокованого часу.
+      try {
+        await markSlotsUnavailable(dateStr, startTime, durationHours, adminSettings.interval || 30)
+      } catch {
+        if (claimedStart) await unclaimSlot(dateStr, startTime).catch(() => {})
+        if (claimedSecond) await unclaimSlot(dateStr, secondTime).catch(() => {})
+        showToast('Частину цього часу щойно зайняли. Оберіть інший час.')
+        setSubmitting(false)
+        return
+      }
       // Якщо запис не вдалося створити (обрив мережі тощо), звільняємо щойно
       // зайняті слоти — інакше вони назавжди лишаться заблокованими без броні.
       try {
@@ -388,11 +406,9 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
           studentNote: studentNote.trim() || undefined,
         })
       } catch (createErr) {
-        if (claimedStart) await unclaimSlot(dateStr, startTime).catch(() => {})
-        if (claimedSecond) await unclaimSlot(dateStr, secondTime).catch(() => {})
+        await releaseSlotRange(dateStr, startTime, durationHours).catch(() => {})
         throw createErr
       }
-      await markSlotsUnavailable(dateStr, startTime, durationHours, adminSettings.interval || 30)
       if (isOfferedToMe) {
         await claimReservedSlot(dateStr, startTime, user.uid)
       }
