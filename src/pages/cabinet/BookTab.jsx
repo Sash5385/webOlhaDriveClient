@@ -233,7 +233,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
       const c = queueCounts[time]
       const e = myQueue[time]
       const mine = !!e && (e.status === 'waiting' || e.status === 'offered')
-      const ahead = mine ? Object.values(c?.at || {}).filter(t => t < (e.addedAt || 0)).length : 0
+      const ahead = mine ? Object.values(c?.at || {}).filter(t => t < (e.order ?? e.addedAt ?? 0)).length : 0
       out[time] = { count: c?.n || 0, mine, position: mine ? ahead + 1 : 0 }
     })
     return out

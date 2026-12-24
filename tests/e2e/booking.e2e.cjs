@@ -170,6 +170,29 @@ const scenarios = {
     await noErrors(errs, p); await p.close()
   },
 
+  async 'перенесення: справжні часи, приватні й зарезервовані місця'(browser) {
+    const d1 = await L.seed(); const d2 = L.dayPlus(3); const errs = []; const until = Date.now() + 18e5
+    await L.put(`users/${L.UID}/profile/studentType`, 'school')
+    await L.put(`timeslots/${d2}`, {
+      slot0900: { time: '09:00', available: true, privateOnly: true },
+      slot1000: { time: '10:00', available: true, offeredTo: { other: { until } }, hold: { until, slot: 'slot1000' } },
+      slot1100: { time: '11:00', available: false, bookedBy: 'x', bookingStart: true }, slot1130: { time: '11:30', available: false, bookedBy: 'x', bookingStart: false },
+      slot1430: { time: '14:30', available: true } })
+    const id = await L.seedBooking(d1, '11:00')
+    const p = await newPage(browser, errs); await login(p)
+    await pickDay(p, `day-${d2}`)
+    check(/зайнято/.test(await p.getByTestId('slot-10:00').innerText()), 'запис: місце, що тримається для іншого, — «зайнято»')
+    await openBookings(p); await p.getByTestId(`booking-${id}`).getByTestId('reschedule-btn').click(); await pickDay(p, `rs-day-${d2}`)
+    await p.getByTestId('rs-slot-14:30').waitFor({ timeout: 8000 })
+    check(await p.getByTestId('rs-slot-10:00').isDisabled(), 'перенесення: зарезервоване місце недоступне')
+    check(await p.getByTestId('rs-slot-09:00').count() === 0, 'місце лише для приватних не показано')
+    check(await p.getByTestId('rs-slot-11:30').count() === 0, 'проміжна позначка чужого уроку не показана')
+    await p.getByTestId('rs-slot-14:30').click(); await p.getByTestId('reschedule-confirm').click()
+    const all = await L.waitDb(`bookings/${L.UID}`, v => Object.values(v || {}).some(b => b.date === d2))
+    check(Object.values(all).some(b => b.date === d2 && b.time === '14:30'), 'перенесено на 14:30')
+    await noErrors(errs, p); await p.close()
+  },
+
   async 'черга на зайняте місце'(browser) {
     const day = await L.seed(); await L.seedTakenByOther(day, '14:00'); const errs = []
     const p = await newPage(browser, errs, { withBanner: true }) // з банером встановлення — як у нового користувача iPhone

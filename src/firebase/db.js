@@ -19,6 +19,22 @@ function maskSlotsIfBlocked(slotsObj) {
   return out
 }
 
+// Місце тримається для запрошеного з черги (hold ставить сервер, діють правила БД): іншим показуємо
+// його зайнятим — можна стати в чергу. Власне запрошення, що скінчилось, прибираємо.
+function maskHeldSlots(slotsObj) {
+  if (!slotsObj) return slotsObj
+  const uid = auth.currentUser?.uid, now = Date.now(), out = {}
+  const invited = slot => !!uid && slotsObj[slot]?.offeredTo?.[uid]?.until > now
+  Object.entries(slotsObj).forEach(([k, s]) => {
+    let v = s
+    if (uid && s?.offeredTo?.[uid] && !invited(k)) v = { ...v, offeredTo: { ...v.offeredTo, [uid]: null } }
+    if (s?.hold?.until > now && s.available !== false && !invited(s.hold.slot)) v = { ...v, available: false }
+    out[k] = v
+  })
+  return out
+}
+const maskSlots = slotsObj => maskSlotsIfBlocked(maskHeldSlots(slotsObj))
+
 // в”Ђв”Ђв”Ђ USERS в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 export async function getUserProfile(uid) {
   const snap = await get(ref(db, `users/${uid}`))
@@ -56,7 +72,7 @@ export async function markFirstLoginIfNew(uid) {
 export async function getSlotsForDate(date) {
   // date Сѓ С„РѕСЂРјР°С‚С– YYYY-MM-DD
   const snap = await get(ref(db, `timeslots/${date}`))
-  return maskSlotsIfBlocked(snap.exists() ? snap.val() : {})
+  return maskSlots(snap.exists() ? snap.val() : {})
 }
 
 function classifyDay(slotsObj) {
@@ -89,7 +105,7 @@ export function subscribeMonthAvailability(year, month, callback) {
     const all = snap.val() || {}
     const result = {}
     Object.entries(all).forEach(([date, slotsObj]) => {
-      if (date.startsWith(prefix)) result[date] = classifyDay(maskSlotsIfBlocked(slotsObj))
+      if (date.startsWith(prefix)) result[date] = classifyDay(maskSlots(slotsObj))
     })
     callback(result)
   })
@@ -108,7 +124,7 @@ export async function getUpcomingFreeSlots(limit = 6) {
 
   const result = []
   for (const date of Object.keys(all).filter(d => d >= todayYMD).sort()) {
-    const slotsObj = all[date]
+    const slotsObj = maskHeldSlots(all[date])
     if (!slotsObj) continue
     const times = Object.entries(slotsObj)
       .filter(([key, s]) => /^slot\d{4}$/.test(key) && s && s.available !== false && !s.adminBlocked)
@@ -129,10 +145,17 @@ export async function getUpcomingFreeSlots(limit = 6) {
 
 export function subscribeSlotsForDate(date, callback) {
   const r = ref(db, `timeslots/${date}`)
-  const handler = onValue(r, snap => {
-    callback(maskSlotsIfBlocked(snap.exists() ? snap.val() : {}))
-  })
-  return () => off(r, 'value', handler)
+  let timer = null
+  const emit = raw => {
+    clearTimeout(timer)
+    callback(maskSlots(raw))
+    // Коли чийсь резерв спливе — показати місце вільним без оновлення сторінки
+    const now = Date.now()
+    const ends = Object.values(raw).flatMap(s => [s?.hold?.until, ...Object.values(s?.offeredTo || {}).map(o => o?.until)]).filter(u => u > now)
+    if (ends.length) timer = setTimeout(() => emit(raw), Math.min(Math.min(...ends) - now + 500, 864e5))
+  }
+  const handler = onValue(r, snap => emit(snap.exists() ? snap.val() : {}))
+  return () => { clearTimeout(timer); off(r, 'value', handler) }
 }
 
 // в”Ђв”Ђв”Ђ BOOKINGS в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
