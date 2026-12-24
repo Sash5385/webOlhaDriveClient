@@ -100,8 +100,10 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
   }
 
   const slotsList = useMemo(() => Object.values(slots)
-    .filter(s => (s.time || '').endsWith(':00'))
+    // Реальні слоти, зокрема :30; у зайнятих — лише початок запису, як на вкладці «Запис»
+    .filter(s => s.time && (s.available !== false || s.bookingStart !== false))
     .filter(s => !s.vipOnly || isVipStudent)
+    .filter(s => !s.privateOnly || profile?.studentType === 'private')
     .sort((a, b) => (a.time || '').localeCompare(b.time || ''))
     .map(s => ({
       ...s,
@@ -111,7 +113,7 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
     }))
     .filter(s => !s.lunchBlocked && !s.cutoffBlocked)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  , [slots, adminSettings, durationHours, isVipStudent, selectedDate])
+  , [slots, adminSettings, durationHours, isVipStudent, profile?.studentType, selectedDate])
 
   const days = useMemo(() => getMonthGrid(viewMonth.getFullYear(), viewMonth.getMonth()), [viewMonth])
 
