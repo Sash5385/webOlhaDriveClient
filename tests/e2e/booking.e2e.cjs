@@ -155,6 +155,21 @@ const scenarios = {
     await noErrors(errs, p); await p.close()
   },
 
+  async 'перенесення: індивідуальна ціна зберігається'(browser) {
+    const d1 = await L.seed(); const d2 = L.dayPlus(3); const errs = []
+    await L.put(`users/${L.UID}/customPrice`, 450)
+    const id = await L.seedBooking(d1, '11:00'); await L.put(`bookings/${L.UID}/${id}/price`, 450)
+    const p = await newPage(browser, errs); await login(p); await openBookings(p)
+    await p.getByTestId(`booking-${id}`).getByTestId('reschedule-btn').click(); await pickDay(p, `rs-day-${d2}`)
+    await p.getByTestId('rs-slot-14:00').click()
+    const txt = (await p.getByTestId('rs-summary').innerText()).replace(/\s+/g, ' ')
+    check(/450 ₴/.test(txt) && !/600/.test(txt), `підсумок: ${txt}`)
+    await p.getByTestId('reschedule-confirm').click()
+    const all = await L.waitDb(`bookings/${L.UID}`, v => Object.values(v || {}).some(b => b.date === d2 && b.status === 'pending'))
+    check(Object.values(all).find(b => b.date === d2)?.price === 450, 'новий запис — 450 ₴')
+    await noErrors(errs, p); await p.close()
+  },
+
   async 'черга на зайняте місце'(browser) {
     const day = await L.seed(); await L.seedTakenByOther(day, '14:00'); const errs = []
     const p = await newPage(browser, errs, { withBanner: true }) // з банером встановлення — як у нового користувача iPhone

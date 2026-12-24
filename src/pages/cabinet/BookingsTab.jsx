@@ -126,6 +126,12 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
       newSurcharge += slots[key]?.surcharge || 0
       if (i > 0 && !isVipStudent && slots[key]?.vipOnly) vipBlocked = true
     }
+    // Фіксована ціна нового слота або погоджена вручну ціна уроку замінює все (як у functions/pricing.js)
+    const manualPrice = slots[`slot${time.replace(':', '')}`]?.fixedPrice || booking.manualPrice || null
+    if (manualPrice != null) return { newPrice: manualPrice, newSurcharge: 0, manualPrice, vipBlocked }
+    // Індивідуальна ціна учня — за годину, без знижки
+    const customPrice = profile?.customPrice > 0 ? Number(profile.customPrice) : null
+    if (customPrice != null) return { newPrice: Math.round(customPrice * durationHours) + newSurcharge, newSurcharge, noDiscount: true, vipBlocked }
     // Ціна: якщо є послуга — перераховуємо за її ціною на НОВУ дату (враховує
     // заплановану зміну ціни, напр. з 1 серпня); інакше — стара ціна + різниця надбавки.
     // Знижка діє на годину — при 2-годинному записі подвоюється тощо.
@@ -164,7 +170,7 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
       const newDate = formatDateYMD(selectedDate)
 
       // Перерахунок надбавки за новими слотами + заборона VIP-годин для не-VIP
-      const { newPrice, newSurcharge, vipBlocked } = calcNewPrice(newDate, selectedTime)
+      const { newPrice, newSurcharge, manualPrice, noDiscount, vipBlocked } = calcNewPrice(newDate, selectedTime)
       if (vipBlocked) {
         showModalToast('Неможливо перенести: наступна година є VIP-слотом')
         setSaving(false)
@@ -199,8 +205,9 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
           serviceId: booking.serviceId,
           serviceName: booking.serviceName,
           price: newPrice,
+          manualPrice: manualPrice ?? undefined,
           surcharge: newSurcharge || undefined,
-          discountAmt: booking.discountAmt || undefined,
+          discountAmt: (manualPrice != null || noDiscount) ? undefined : (booking.discountAmt || undefined),
           durationHours,
           studentName: booking.studentName,
           phone: booking.phone,
