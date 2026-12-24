@@ -38,7 +38,7 @@ jobs:
         run: npm ci
 
       - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/ci-chromium.sh
 
       - name: E2E (запис, скасування, перенесення, черга)
         run: npm run test:e2e
