@@ -1,9 +1,10 @@
 import { RAD } from "../../radius.js";
+import { tooCloseToBookings, intervalMessage } from "../../utils/bookingInterval.js";
 import { useState, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useToast } from '../../hooks/useToast'
 import { useBackClose } from '../../hooks/useBackButton'
-import { confirmAttendance, cancelBooking, createBooking, markSlotsUnavailable, claimSlot, unclaimSlot, saveStudentNote, subscribeSlotsForDate, getAdminSettings, getAdminServices, subscribeMonthAvailability, sendStudentMessage } from '../../firebase/db'
+import { confirmAttendance, cancelBooking, createBooking, markSlotsUnavailable, releaseSlotRange, claimSlot, unclaimSlot, saveStudentNote, subscribeSlotsForDate, getAdminSettings, getAdminServices, subscribeMonthAvailability, sendStudentMessage } from '../../firebase/db'
 import { parseYMD, getMonthShort, getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, formatDateLabel } from '../../utils/date'
 import { isBlockedByLunchOn } from '../../utils/lunch'
 import { googleCalendarLink, downloadICS, onGoogleCalendarClick } from '../../utils/calendar'
@@ -32,7 +33,7 @@ function hoursUntilLesson(booking) {
 }
 
 // ─── RESCHEDULE MODAL ────────────────────────────────────────────
-function RescheduleModal({ booking, user, profile, onClose, onDone }) {
+function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDone }) {
   useBackClose(true, onClose)
   const { showToast: showModalToast, ToastEl: ModalToastEl } = useToast()
   const isVipStudent = profile?.isVip === true
@@ -154,6 +155,10 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
       showModalToast(`Перенесення доступне не пізніше ніж за ${adminSettings.minChangeHours ?? 24} год до уроку`)
       return
     }
+    if (!profile?.noIntervalLimit && tooCloseToBookings(formatDateYMD(selectedDate), otherBookings, adminSettings.minBookingIntervalDays)) {
+      showModalToast(intervalMessage(adminSettings.minBookingIntervalDays))
+      return
+    }
     setSaving(true)
     try {
       const newDate = formatDateYMD(selectedDate)
@@ -170,6 +175,16 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
       const claimed = await claimSlot(newDate, selectedTime)
       if (!claimed) {
         showModalToast('Цей слот щойно зайняли. Оберіть інший час.')
+        setSaving(false)
+        return
+      }
+      // Далі — весь час уроку (2+ год): якщо частину щойно зайняли, перенос не починаємо
+      const interval = adminSettings.interval || 30
+      try {
+        await markSlotsUnavailable(newDate, selectedTime, durationHours, interval)
+      } catch {
+        await unclaimSlot(newDate, selectedTime).catch(() => {})
+        showModalToast('Частину цього часу щойно зайняли. Оберіть інший час.')
         setSaving(false)
         return
       }
@@ -192,7 +207,9 @@ function RescheduleModal({ booking, user, profile, onClose, onDone }) {
           rescheduledFrom: `${booking.date} ${booking.time}`,
         })
       } catch (createErr) {
-        await unclaimSlot(newDate, selectedTime).catch(() => {})
+        await releaseSlotRange(newDate, selectedTime, durationHours).catch(() => {})
+        // Новий час міг перетинатися зі старим уроком — повертаємо позначку зайнятості старому
+        if (newDate === booking.date) await markSlotsUnavailable(booking.date, booking.time, durationHours, interval).catch(() => {})
         throw createErr
       }
       // 3. Скасовуємо старий запис (відновлює старі слоти)
@@ -471,7 +488,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
             {(() => {
               // manualPrice — свідомий override адміна (кнопка "Редагувати ціну і
               // час"), замінює весь розрахунок цілком, без додавання надбавки.
-              const total = b.manualPrice != null ? b.manualPrice : (b.price || 0) + (b.surcharge || 0)
+              const total = b.manualPrice != null ? b.manualPrice : (b.price || 0) // надбавка вже входить у price
               return total > 0 && (
                 <span style={{marginLeft:6, color:'var(--gold)', fontWeight:700}}>
                   {total} ₴{(b.manualPrice == null && b.surcharge > 0) ? ` (+${b.surcharge}₴)` : ''}
@@ -670,6 +687,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
       {rescheduleBooking && (
         <RescheduleModal
           booking={rescheduleBooking}
+          otherBookings={[...upcoming, ...completed].filter(b => b.id !== rescheduleBooking.id)}
           user={user}
           profile={profile}
           onClose={() => setRescheduleBooking(null)}

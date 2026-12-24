@@ -306,7 +306,7 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
       {Object.entries(queueOffers).map(([slotKey, offer]) => {
         const minsLeft = Math.max(0, Math.round((offer.until - Date.now()) / 60000))
         return (
-          <div key={slotKey} onClick={() => setSelectedOffer({ slotKey, offer })}
+          <div key={slotKey} data-testid={`offer-${offer.time}`} onClick={() => setSelectedOffer({ slotKey, offer })}
             style={{
               margin:'6px 12px 0', padding:'10px 14px', borderRadius:RAD.md, cursor:'pointer',
               background:'linear-gradient(135deg,rgba(99,211,120,0.2),rgba(99,211,120,0.08))',
@@ -474,6 +474,7 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
                   }}
                 >Відмовитись</button>
                 <button
+                  data-testid="offer-claim"
                   onClick={handleClaimOffer}
                   disabled={offerSubmitting}
                   style={{
