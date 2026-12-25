@@ -1,5 +1,5 @@
 ﻿import {
-  ref, get, set, update, push, onValue, off, remove, increment, onDisconnect, runTransaction
+  ref, get, set, update, push, onValue, off, remove, increment, onDisconnect, runTransaction, query, orderByKey, limitToLast
 } from 'firebase/database'
 import { db, auth } from './config'
 import { restoreRangeUpdates } from '../utils/slotRules'
@@ -672,7 +672,8 @@ export async function sendGeneralMessage(uid, name, text) {
 
 // ─── NOTIFICATIONS ────────────────────────────────────────────────
 export function subscribeNotifications(uid, callback) {
-  const r = ref(db, `notifications/${uid}`)
+  // Лише останні 100 (ключі push — за часом): старі сповіщення не вантажимо при кожному відкритті
+  const r = query(ref(db, `notifications/${uid}`), orderByKey(), limitToLast(100))
   const handler = onValue(r, snap => {
     const data = snap.val() || {}
     const items = Object.entries(data)
