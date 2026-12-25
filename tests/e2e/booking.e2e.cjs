@@ -17,8 +17,8 @@ async function waitFor(url, ms = 20000) {
 }
 
 // withBanner=false — банер «Встановіть застосунок» вимкнено (не заважає кліках у списку записів)
-async function newPage(browser, errs, { withBanner = false } = {}) {
-  const p = await browser.newPage({ ...L.devices['iPhone 15 Pro Max'] })
+async function newPage(browser, errs, { withBanner = false, tz } = {}) {
+  const p = await browser.newPage({ ...L.devices['iPhone 15 Pro Max'], ...(tz && { timezoneId: tz }) })
   await L.mockAuth(p)
   if (!withBanner) await p.addInitScript(() => localStorage.setItem('pwa_install_offered', '1'))
   p.on('pageerror', e => { if (!noise.test(e.message)) errs.push('pageerror: ' + e.message) })
@@ -120,6 +120,19 @@ const scenarios = {
     check(await p.getByTestId(`rs-day-${far}`).isDisabled(), 'день за горизонтом недоступний')
     await noErrors(errs, p); await p.close()
   },
+  async 'телефон в іншому поясі: час уроку — київський'(browser) {
+    // Урок через 20 год за Києвом: при minChangeHours=24 скасувати вже не можна.
+    // У Нью-Йорку (−7 год) за поясом телефона вийшло б 27 год — кнопка помилково активна.
+    await L.seed(); await L.put('admin_settings/minChangeHours', 24)
+    const t = new Date(Date.now() + 20 * 3600e3)
+    const date = t.toLocaleDateString('sv-SE', { timeZone: 'Europe/Kyiv' }), time = t.toLocaleTimeString('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit' }) + ':00'
+    const id = await L.seedBooking(date, time, 'bk-tz'); const errs = []
+    const p = await newPage(browser, errs, { tz: 'America/New_York' })
+    await login(p); await openBookings(p)
+    check(await p.getByTestId(`booking-${id}`).getByTestId('cancel-btn').isDisabled(), 'кнопка «Скасувати» неактивна (до уроку < 24 год за Києвом)')
+    await noErrors(errs, p); await p.close()
+  },
+
   async 'скасування запису'(browser) {
     const day = await L.seed(); const id = await L.seedBooking(day, '10:00'); const errs = []
     const p = await newPage(browser, errs)
