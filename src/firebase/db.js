@@ -647,7 +647,8 @@ export function subscribeDirectUnread(uid, callback) {
 
 // ─── GENERAL CHAT ─────────────────────────────────────────────────
 export function subscribeGeneralChat(callback) {
-  const r = ref(db, 'chats/general')
+  // Лише останні 200 повідомлень (ключі push — за часом)
+  const r = query(ref(db, 'chats/general'), orderByKey(), limitToLast(200))
   const handler = onValue(r, snap => {
     const data = snap.val() || {}
     const msgs = Object.entries(data)
