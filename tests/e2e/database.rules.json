@@ -36,7 +36,7 @@
       ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
       "$date": {
         "$slotId": {
-          ".write": "auth != null && (auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || ((data.exists() || (newData.child('available').val() === false && newData.child('phantom').val() === true)) && (newData.exists() || data.child('phantom').val() === true) && (data.child('available').val() !== false || data.child('bookedBy').val() === auth.uid) && (!newData.exists() || (newData.child('available').val() === false ? newData.child('bookedBy').val() === auth.uid : !newData.child('bookedBy').exists())) && (!data.child('hold').exists() || data.child('hold/until').val() < now || data.child('bookedBy').val() === auth.uid || root.child('timeslots/' + $date + '/' + data.child('hold/slot').val() + '/offeredTo/' + auth.uid + '/until').val() > now) && (!data.child('reservedFor').exists() || data.child('reservedFor').val() === auth.uid || data.child('reservedUntil').val() < now) && (newData.child('reservedFor').val() === data.child('reservedFor').val() || (data.child('reservedFor').val() === auth.uid && !newData.child('reservedFor').exists())) && (newData.child('reservedUntil').val() === data.child('reservedUntil').val() || (data.child('reservedFor').val() === auth.uid && !newData.child('reservedUntil').exists()))))",
+          ".write": "auth != null && (auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || ((data.exists() || (newData.child('available').val() === false && newData.child('phantom').val() === true)) && (newData.exists() || data.child('phantom').val() === true) && (data.child('available').val() !== false || data.child('bookedBy').val() === auth.uid) && (!newData.exists() || (newData.child('available').val() === false ? newData.child('bookedBy').val() === auth.uid : !newData.child('bookedBy').exists())) && (!data.child('hold').exists() || data.child('hold/until').val() < now || data.child('bookedBy').val() === auth.uid || root.child('timeslots/' + $date + '/' + data.child('hold/slot').val() + '/offeredTo/' + auth.uid + '/until').val() > now) && (!data.child('reservedFor').exists() || data.child('reservedFor').val() === auth.uid || data.child('reservedUntil').val() < now) && (newData.child('reservedFor').val() === data.child('reservedFor').val() || (data.child('reservedFor').val() === auth.uid && !newData.child('reservedFor').exists())) && (newData.child('reservedUntil').val() === data.child('reservedUntil').val() || (data.child('reservedFor').val() === auth.uid && !newData.child('reservedUntil').exists())) && (!newData.exists() || (newData.child('vipOnly').val() === data.child('vipOnly').val() && newData.child('surcharge').val() === data.child('surcharge').val() && newData.child('fixedPrice').val() === data.child('fixedPrice').val() && newData.child('privateOnly').val() === data.child('privateOnly').val() && newData.child('durMin').val() === data.child('durMin').val() && newData.child('adminBlocked').val() === data.child('adminBlocked').val() && newData.child('lunchOverride').val() === data.child('lunchOverride').val() && newData.child('personal').val() === data.child('personal').val() && (!newData.child('offeredTo/' + auth.uid).exists() || newData.child('offeredTo/' + auth.uid + '/until').val() === data.child('offeredTo/' + auth.uid + '/until').val())))))",
           "viewing": {
             "$uid": {
               ".write": "auth != null && auth.uid === $uid"
@@ -44,7 +44,8 @@
           },
           "offeredTo": {
             "$uid": {
-              ".write": "auth != null && auth.uid === $uid && !newData.exists()"
+              ".write": "auth != null && auth.uid === $uid && !newData.exists()",
+              ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.child('until').val() === data.child('until').val()"
             }
           },
           "vipOnly": {
@@ -98,9 +99,9 @@
         ".read": "auth != null && (auth.uid === $uid || auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92')",
         ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
         "$bookingId": {
-          ".write": "auth != null && auth.uid === $uid && root.child('users/'+$uid).exists() && (!data.exists() || (newData.exists() && (!data.child('price').exists() || newData.child('price').exists()) && (!data.child('debtAmount').exists() || newData.child('debtAmount').exists()) && (!data.child('manualPrice').exists() || newData.child('manualPrice').exists()) && (!data.child('status').exists() || newData.child('status').exists()) && (!data.child('createdBy').exists() || newData.child('createdBy').exists()) && (!data.child('date').exists() || newData.child('date').exists()) && (!data.child('time').exists() || newData.child('time').exists()) && (!data.child('durationHours').exists() || newData.child('durationHours').exists()) && (!data.child('tag').exists() || newData.child('tag').exists()) && (!data.child('serviceType').exists() || newData.child('serviceType').exists()) && (!data.child('serviceId').exists() || newData.child('serviceId').exists()) && (!data.child('serviceName').exists() || newData.child('serviceName').exists()) && (!data.child('surcharge').exists() || newData.child('surcharge').exists()) && (!data.child('discountAmt').exists() || newData.child('discountAmt').exists()) && (!data.child('studentName').exists() || newData.child('studentName').exists()) && (!data.child('phone').exists() || newData.child('phone').exists()) && (!data.child('createdAt').exists() || newData.child('createdAt').exists()))) && (data.exists() || (newData.child('status').val() === 'pending' && !newData.child('createdBy').exists() && root.child('users/'+$uid+'/blocked').val() !== true))",
+          ".write": "auth != null && auth.uid === $uid && root.child('users/'+$uid).exists() && (!data.exists() || (newData.exists() && (!data.child('price').exists() || newData.child('price').exists()) && (!data.child('debtAmount').exists() || newData.child('debtAmount').exists()) && (!data.child('manualPrice').exists() || newData.child('manualPrice').exists()) && (!data.child('status').exists() || newData.child('status').exists()) && (!data.child('createdBy').exists() || newData.child('createdBy').exists()) && (!data.child('date').exists() || newData.child('date').exists()) && (!data.child('time').exists() || newData.child('time').exists()) && (!data.child('durationHours').exists() || newData.child('durationHours').exists()) && (!data.child('tag').exists() || newData.child('tag').exists()) && (!data.child('serviceType').exists() || newData.child('serviceType').exists()) && (!data.child('serviceId').exists() || newData.child('serviceId').exists()) && (!data.child('serviceName').exists() || newData.child('serviceName').exists()) && (!data.child('surcharge').exists() || newData.child('surcharge').exists()) && (!data.child('discountAmt').exists() || newData.child('discountAmt').exists()) && (!data.child('studentName').exists() || newData.child('studentName').exists()) && (!data.child('phone').exists() || newData.child('phone').exists()) && (!data.child('createdAt').exists() || newData.child('createdAt').exists()) && (!data.child('durMin').exists() || newData.child('durMin').exists()))) && (data.exists() || (newData.child('status').val() === 'pending' && !newData.child('createdBy').exists() && root.child('users/'+$uid+'/blocked').val() !== true))",
           "$key": {
-            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val() || (!data.parent().exists() && ($key === 'id' || $key === 'date' || $key === 'time' || $key === 'serviceType' || $key === 'serviceId' || $key === 'serviceName' || $key === 'price' || $key === 'manualPrice' || $key === 'surcharge' || $key === 'discountAmt' || $key === 'durationHours' || $key === 'studentName' || $key === 'phone' || $key === 'studentNote' || $key === 'rescheduledFrom' || $key === 'createdAt' || ($key === 'status' && newData.val() === 'pending'))) || (data.parent().exists() && ($key === 'studentConfirmed' || $key === 'studentNote' || $key === 'cancelledAt' || ($key === 'reviewed' && newData.val() === true) || ($key === 'cancelledBy' && (newData.val() === 'student' || newData.val() === 'reschedule')) || ($key === 'status' && newData.val() === 'cancelled' && (data.val() === 'pending' || data.val() === 'confirmed'))))"
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val() || (!data.parent().exists() && ($key === 'id' || $key === 'date' || $key === 'time' || $key === 'serviceType' || $key === 'serviceId' || $key === 'serviceName' || $key === 'price' || $key === 'manualPrice' || $key === 'surcharge' || $key === 'discountAmt' || $key === 'durationHours' || $key === 'studentName' || $key === 'phone' || $key === 'studentNote' || $key === 'rescheduledFrom' || $key === 'createdAt' || ($key === 'status' && newData.val() === 'pending'))) || (data.parent().exists() && ($key === 'studentConfirmed' || $key === 'studentNote' || ($key === 'cancelledAt' && newData.isNumber() && data.parent().child('status').val() !== 'cancelled') || ($key === 'reviewed' && newData.val() === true) || ($key === 'cancelledBy' && data.parent().child('status').val() !== 'cancelled' && (newData.val() === 'student' || newData.val() === 'reschedule')) || ($key === 'status' && newData.val() === 'cancelled' && (data.val() === 'pending' || data.val() === 'confirmed'))))"
           },
           "date": {
             ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val() || (!data.parent().exists() && newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/))"
@@ -130,6 +131,13 @@
           ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
           "$uid": {
             ".write": "auth != null && (auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || (auth.uid === $uid && (!newData.exists() || root.child('users/'+$uid+'/blocked').val() !== true)))",
+            "order": {
+              ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val()"
+            },
+            "addedAt": {
+              ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === data.val() || (newData.isNumber() && newData.val() <= now + 600000 && newData.val() >= now - 600000)"
+            },
+            ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.child('addedAt').exists() || newData.child('status').val() !== 'waiting' || (data.child('status').val() === 'waiting' && !data.child('addedAt').exists())",
             "uid": {
               ".validate": "auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92' || newData.val() === $uid"
             },
@@ -260,6 +268,7 @@
       }
     },
     "chatMeta": {
+      ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
       "general": {
         ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
         ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
@@ -286,6 +295,9 @@
     },
     "push_tasks": {
       ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
+    },
+    "templatePush": {
       ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
     },
     "adminPush": {

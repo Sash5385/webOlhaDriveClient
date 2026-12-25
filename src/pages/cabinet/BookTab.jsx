@@ -3,6 +3,7 @@ import { tooCloseToBookings, intervalMessage } from "../../utils/bookingInterval
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { subscribeSlotsForDate, createBooking, joinQueue, leaveQueue, subscribeQueueCounts, subscribeMyQueueEntry, getAdminSettings, getAdminServices, markSlotsUnavailable, releaseSlotRange, claimSlot, unclaimSlot, claimReservedSlot, setViewingSlot, clearViewingSlot, subscribeMonthAvailability } from '../../firebase/db'
 import { getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, parseYMD } from '../../utils/date'
+import { ownDurMin, fixedTotal } from '../../utils/slotPrice'
 import { lunchForDate, isBlockedByLunchOn } from '../../utils/lunch'
 import { getInitials, pluralize } from '../../utils/format'
 import { useToast } from '../../hooks/useToast'
@@ -309,7 +310,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
     const startTime = selectedTime2 && timeToMin(selectedTime2) < timeToMin(selectedTime) ? selectedTime2 : selectedTime
     const secondTime = selectedTime2 ? (startTime === selectedTime ? selectedTime2 : selectedTime) : null
     const currentSlot = slots[`slot${startTime.replace(':', '')}`]
-    const durationHours = secondTime ? 2 : (currentSlot?.durMin || 60) / 60
+    const durationHours = secondTime ? 2 : ownDurMin(slots, timeToMin(startTime)) / 60
     const slotDt = new Date(selectedDate)
     const [slotH, slotM] = startTime.split(':').map(Number)
     slotDt.setHours(slotH, slotM, 0, 0)
@@ -333,7 +334,8 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
       const [bh, bm] = startTime.split(':').map(Number)
       const bookStartMin = bh * 60 + bm
       let surcharge = 0
-      const fixedPrice = currentSlot?.fixedPrice || null
+      const fixedPrice = fixedTotal(slots, bookStartMin, durationHours, sur => customPriceAmt != null
+        ? customPriceAmt + sur : Math.max(0, effectivePrice(baseService, dateStr) + sur - Math.max(0, discountAmt || 0)))
       for (let slotMin = bookStartMin; slotMin < bookStartMin + durationHours * 60; slotMin += 60) {
         const key = `slot${String(Math.floor(slotMin/60)).padStart(2,'0')}${String(slotMin%60).padStart(2,'0')}`
         surcharge += slots[key]?.surcharge || 0
@@ -903,15 +905,15 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
       {/* CTA */}
       {selectedTime && baseService && (() => {
         const ctaStart = selectedTime2 && timeToMin(selectedTime2) < timeToMin(selectedTime) ? selectedTime2 : selectedTime
-        const clickedSlot = slots[`slot${ctaStart.replace(':', '')}`]
-        const durationHours = selectedTime2 ? 2 : (clickedSlot?.durMin || 60) / 60
         const startMin = timeToMin(ctaStart)
+        const durationHours = selectedTime2 ? 2 : ownDurMin(slots, startMin) / 60
         let surcharge = 0
         for (let slotMin = startMin; slotMin < startMin + durationHours * 60; slotMin += 60) {
           const key = `slot${String(Math.floor(slotMin/60)).padStart(2,'0')}${String(slotMin%60).padStart(2,'0')}`
           surcharge += slots[key]?.surcharge || 0
         }
-        const fixedPrice = clickedSlot?.fixedPrice || null
+        const fixedPrice = fixedTotal(slots, startMin, durationHours, sur => customPriceAmt != null
+        ? customPriceAmt + sur : Math.max(0, effectivePrice(baseService, formatDateYMD(selectedDate)) + sur - Math.max(0, discountAmt || 0)))
         const baseP = Math.round(effectivePrice(baseService, formatDateYMD(selectedDate)) * durationHours)
         const totalPrice = fixedPrice != null
           ? fixedPrice
