@@ -367,7 +367,10 @@ const scenarios = {
 }
 
 ;(async () => {
-  const preview = spawn('npx', ['vite', 'preview', '--outDir', 'dist-e2e', '--port', String(PORT), '--strictPort'], { cwd: path.join(__dirname, '../..'), stdio: 'ignore' })
+  // Порт уже зайнятий (лишився preview з попереднього прогону, навіть іншого репозиторію) — інакше тести мовчки йшли б у чужий застосунок
+  try { await fetch(URL); console.error(`✗ порт ${PORT} зайнятий — зупиніть старий vite preview`); process.exit(1) } catch { /* вільний — добре */ }
+  // detached + kill(-pid): npx запускає vite дочірнім процесом, і preview.kill() лишав його жити
+  const preview = spawn('npx', ['vite', 'preview', '--outDir', 'dist-e2e', '--port', String(PORT), '--strictPort'], { cwd: path.join(__dirname, '../..'), stdio: 'ignore', detached: true })
   const browser = await L.launch()
   try {
     await waitFor(URL)
@@ -377,7 +380,7 @@ const scenarios = {
       console.log('Сценарій: ' + name)
       try { await fn(browser) } catch (e) { fail.push(name + ': ' + e.message.split('\n')[0]); console.error('  ✗ виняток:', e.message.split('\n').slice(0, 3).join(' | ')) }
     }
-  } finally { await browser.close(); preview.kill() }
+  } finally { await browser.close(); try { process.kill(-preview.pid) } catch { preview.kill() } }
   if (fail.length) { console.error(`\nПровалено: ${fail.length}`); process.exit(1) }
   console.log('\nE2E: усе ок')
 })()
