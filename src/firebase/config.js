@@ -7,7 +7,8 @@ import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check'
 // Якщо .env немає — fallback на дефолти (треба підставити вручну)
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyCkkR95_vT4sYJBxwPeDT4bfkO-E7PVXe0",
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "olhadrive-booking.firebaseapp.com",
+  // Вхід через власний домен (/__/auth/handler на Firebase Hosting): Safari на iPhone не ламає вхід через Google
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "olhadrive.kiev.ua",
   databaseURL: import.meta.env.VITE_FIREBASE_DATABASE_URL || "https://olhadrive-booking-default-rtdb.europe-west1.firebasedatabase.app",
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "olhadrive-booking",
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "olhadrive-booking.firebasestorage.app",
