@@ -127,7 +127,7 @@ export async function getUpcomingFreeSlots(limit = 6) {
     const slotsObj = maskHeldSlots(all[date])
     if (!slotsObj) continue
     const times = Object.entries(slotsObj)
-      .filter(([key, s]) => /^slot\d{4}$/.test(key) && s && s.available !== false && !s.adminBlocked)
+      .filter(([key, s]) => /^slot\d{4}$/.test(key) && s && s.available !== false && !s.adminBlocked && !s.vipOnly && !s.privateOnly && !s.personal)
       .map(([key]) => `${key.slice(4, 6)}:${key.slice(6, 8)}`)
       .filter(time => {
         if (date !== todayYMD) return true

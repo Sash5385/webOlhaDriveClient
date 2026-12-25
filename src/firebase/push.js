@@ -35,6 +35,25 @@ export async function getFirebaseSwReg() {
   return navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/firebase-push/' })
 }
 
+// iPhone/iPad (iPadOS 13+ видає себе за Mac, тому ще перевіряємо тач).
+export function isIOS() {
+  const ua = navigator.userAgent || ''
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+}
+
+export function isStandalone() {
+  return window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true
+}
+
+// Стан сповіщень для банера в кабінеті:
+// 'ios-browser' — iPhone у Safari: Web Push працює лише з іконки на початковому екрані (iOS 16.4+);
+// 'unsupported' — браузер не вміє; інакше — Notification.permission ('default' | 'granted' | 'denied').
+export function pushSupportState() {
+  const supported = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window
+  if (!supported) return isIOS() && !isStandalone() ? 'ios-browser' : 'unsupported'
+  return Notification.permission
+}
+
 export function initMessaging() {
   if (!('Notification' in window)) {
     console.warn('Браузер не підтримує сповіщення')
@@ -46,11 +65,19 @@ export function initMessaging() {
   return messaging
 }
 
-export async function requestNotificationPermission(uid) {
+// interactive=true — виклик з натискання кнопки. iOS показує запит дозволу ЛИШЕ
+// у відповідь на дію користувача: автоматичний запит після входу там ігнорується,
+// тому без кнопки учні на айфоні не отримували пушів зовсім. Тут requestPermission()
+// має бути першим await — інакше iOS вважає, що «жест» уже минув.
+export async function requestNotificationPermission(uid, { interactive = false } = {}) {
   const msg = initMessaging()
   if (!msg) return null
 
-  const permission = await Notification.requestPermission()
+  if (!interactive && Notification.permission !== 'granted' && isIOS()) return null
+
+  const permission = Notification.permission === 'granted'
+    ? 'granted'
+    : await Notification.requestPermission()
   if (permission !== 'granted') return null
 
   try {

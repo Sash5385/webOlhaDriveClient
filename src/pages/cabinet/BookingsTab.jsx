@@ -6,7 +6,7 @@ import { useToast } from '../../hooks/useToast'
 import { useBackClose } from '../../hooks/useBackButton'
 import { confirmAttendance, cancelBooking, createBooking, markSlotsUnavailable, releaseSlotRange, claimSlot, unclaimSlot, saveStudentNote, subscribeSlotsForDate, getAdminSettings, getAdminServices, subscribeMonthAvailability, sendStudentMessage } from '../../firebase/db'
 import { parseYMD, getMonthShort, getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, formatDateLabel } from '../../utils/date'
-import { fixedTotal } from '../../utils/slotPrice'
+import { fixedTotal, ownDurMin } from '../../utils/slotPrice'
 import { isBlockedByLunchOn } from '../../utils/lunch'
 import { googleCalendarLink, downloadICS, onGoogleCalendarClick } from '../../utils/calendar'
 import { useWeekWeather } from '../../utils/weather'
@@ -83,6 +83,10 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
     const [h, m] = time.split(':').map(Number)
     const startMin = h * 60 + m
     const endMin = startMin + durationHours * 60
+    // Урок на кілька годин: кожна наступна година має бути серед слотів дня (або час уже розтягнуто майстром)
+    if (ownDurMin(slots, startMin) < durationHours * 60) for (let t = startMin + 60; t < endMin; t += 60) {
+      if (!slots[`slot${String(Math.floor(t / 60)).padStart(2, '0')}${String(t % 60).padStart(2, '0')}`]) return true
+    }
     return Object.values(slots).some(s => {
       if (s.available !== false) return false
       const [sh, sm] = (s.time || '').split(':').map(Number)
@@ -93,7 +97,7 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
 
   function isCutoffBlocked(time) {
     const hrs = adminSettings.bookCutoffHours || 0
-    if (!hrs || !selectedDate) return false
+    if (!selectedDate) return false
     const [ch, cm] = (time || '0:0').split(':').map(Number)
     const slotDt = new Date(selectedDate)
     slotDt.setHours(ch, cm, 0, 0)
@@ -115,6 +119,10 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
     .filter(s => !s.lunchBlocked && !s.cutoffBlocked)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   , [slots, adminSettings, durationHours, isVipStudent, profile?.studentType, selectedDate])
+
+  // Горизонт запису — той самий, що й у вкладці «Запис»
+  const maxDate = new Date(today)
+  maxDate.setDate(maxDate.getDate() + (booking.serviceType === 'school' ? (adminSettings.schoolCalendarOpenDays ?? 14) : (adminSettings.calendarOpenDays ?? 30)))
 
   const days = useMemo(() => getMonthGrid(viewMonth.getFullYear(), viewMonth.getMonth()), [viewMonth])
 
@@ -169,6 +177,10 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
     }
     if (!profile?.noIntervalLimit && tooCloseToBookings(formatDateYMD(selectedDate), otherBookings, adminSettings.minBookingIntervalDays)) {
       showModalToast(intervalMessage(adminSettings.minBookingIntervalDays))
+      return
+    }
+    if (!slotsList.some(s => s.time === selectedTime && s.available !== false && !s.overlapBlocked)) {
+      showModalToast('Цей час уже недоступний. Оберіть інший.')
       return
     }
     setSaving(true)
@@ -269,7 +281,7 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
           <div className="cal-days">
             {days.map((d, i) => {
               if (!d) return <div key={i} className="cal-day empty" />
-              const disabled = isPast(d)
+              const disabled = isPast(d) || d > maxDate
               const isToday = isSameDay(d, today)
               const selected = selectedDate && isSameDay(d, selectedDate)
               const isCurrent = d && formatDateYMD(d) === booking.date

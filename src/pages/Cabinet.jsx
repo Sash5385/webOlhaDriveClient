@@ -1,3 +1,4 @@
+import PushBanner from './cabinet/PushBanner'
 import { RAD } from "../radius.js";
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -324,6 +325,9 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
           </div>
         )
       })}
+
+      {/* PUSH: кнопка дозволу (iOS вимагає натискання) */}
+      <PushBanner user={user} />
 
       {/* CONTENT */}
       <div

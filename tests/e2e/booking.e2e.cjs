@@ -95,6 +95,29 @@ const scenarios = {
     await noErrors(errs, p); await p.close()
   },
 
+  async 'посилання на VIP або вже зайнятий час не дає записатись'(browser) {
+    const day = await L.seed(); const errs = []
+    await L.put(`timeslots/${day}/slot1500`, { time: '15:00', available: true, vipOnly: true })
+    const p = await newPage(browser, errs)
+    await login(p)
+    for (const [time, ok] of [['15:00', false], ['16:45', false], ['10:00', true]]) {
+      await p.goto(URL + `/cabinet?date=${day}&time=${time}`); await p.waitForTimeout(2500)
+      check((await p.getByTestId('book-confirm').count() > 0) === ok, `${time}: ${ok ? 'час із посилання обрано' : 'кнопки запису немає'}`)
+    }
+    await noErrors(errs, p); await p.close()
+  },
+  async 'перенесення: лише в межах горизонту запису'(browser) {
+    const day = await L.seed(); const id = await L.seedBooking(day, '10:00'); const errs = []
+    await L.put('admin_settings/calendarOpenDays', 3); await L.put('admin_settings/schoolCalendarOpenDays', 3)
+    const p = await newPage(browser, errs)
+    await login(p); await openBookings(p)
+    await p.getByTestId(`booking-${id}`).getByTestId('reschedule-btn').click()
+    const far = L.dayPlus(5)
+    await p.locator('[data-testid^="rs-day-"]').first().waitFor()
+    if (!(await p.getByTestId(`rs-day-${far}`).count())) await p.locator('.cal-nav-btn').last().click()
+    check(await p.getByTestId(`rs-day-${far}`).isDisabled(), 'день за горизонтом недоступний')
+    await noErrors(errs, p); await p.close()
+  },
   async 'скасування запису'(browser) {
     const day = await L.seed(); const id = await L.seedBooking(day, '10:00'); const errs = []
     const p = await newPage(browser, errs)

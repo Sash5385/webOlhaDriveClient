@@ -108,6 +108,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
     setSelectedTime2(null)
   }, [selectedDate])
   const [adminSettings, setAdminSettings] = useState({ lunchEnabled: true, lunchStart: 12, lunchEnd: 13 })
+  const [settingsReady, setSettingsReady] = useState(false)
   const [monthAvail, setMonthAvail] = useState({})
   const timeSectionRef = useRef(null)
   const ctaSectionRef = useRef(null)
@@ -122,7 +123,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
   const [studentNote, setStudentNote] = useState("")
 
   useEffect(() => {
-    getAdminSettings().then(s => setAdminSettings(s)).catch(dbFail('book:settings'))
+    getAdminSettings().then(s => { setAdminSettings(s); setSettingsReady(true) }).catch(dbFail('book:settings'))
     getAdminServices().then(list => {
       setServices(list.length > 0 ? list : FALLBACK_SERVICES)
     }).catch(() => {
@@ -311,6 +312,10 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
     const secondTime = selectedTime2 ? (startTime === selectedTime ? selectedTime2 : selectedTime) : null
     const currentSlot = slots[`slot${startTime.replace(':', '')}`]
     const durationHours = secondTime ? 2 : ownDurMin(slots, timeToMin(startTime)) / 60
+    if (!canPick(startTime) || (secondTime && !canPick(secondTime))) {
+      showToast('Цей час уже недоступний. Оберіть інший.')
+      return
+    }
     const slotDt = new Date(selectedDate)
     const [slotH, slotM] = startTime.split(':').map(Number)
     slotDt.setHours(slotH, slotM, 0, 0)
@@ -654,11 +659,19 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slots, adminSettings, profile?.isVip, selectedDate, baseService, bookingsData.upcoming])
 
-  // Clear selected time if it's no longer valid after duration change
+  // Приватні й автошкільні учні мають окремі, незалежно налаштовані
+  // горизонти видимості календаря (Налаштування → Обмеження).
+  const maxDate = new Date(today)
+  maxDate.setDate(maxDate.getDate() + (effectiveType === 'school' ? (adminSettings.schoolCalendarOpenDays ?? 14) : (adminSettings.calendarOpenDays ?? 30)))
+  // Записатись можна лише на час, який учень бачить у списку вільним (посилання й лендинг могли привести на інший)
+  const canPick = time => !!slots[`slot${time.replace(':', '')}`]?.offeredTo?.[user?.uid]
+    || (!!selectedDate && selectedDate < new Date(maxDate.getTime() + 864e5) && slotsList.some(s => s.time === time && s.available !== false && !s.vipBlocked && !(s.vipOnly && !isVipStudent)))
+  const timeGone = !!selectedTime && !loading && !submitting && settingsReady && !!baseService && !(canPick(selectedTime) && (!selectedTime2 || canPick(selectedTime2)))
   useEffect(() => {
-    if (!selectedTime) return
-    if (!slotsList.some(s => s.time === selectedTime)) setSelectedTime(null)
-  }, [slotsList, selectedTime])
+    if (!timeGone) return
+    setSelectedTime(null); setSelectedTime2(null)
+    showToast('Цей час уже недоступний. Оберіть інший.')
+  }, [timeGone]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const nextLesson = useMemo(() => {
     const now = Date.now()
@@ -762,12 +775,6 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
         >
           {days.map((d, i) => {
             if (!d) return <div key={i} className="cal-day empty"></div>
-            // Приватні й автошкільні учні мають окремі, незалежно налаштовані
-            // горизонти видимості календаря (Налаштування → Обмеження).
-            const maxDays = effectiveType === 'school'
-              ? (adminSettings.schoolCalendarOpenDays ?? 14)
-              : (adminSettings.calendarOpenDays ?? 30)
-            const maxDate = new Date(today); maxDate.setDate(maxDate.getDate() + maxDays)
             const disabled = isPast(d) || d > maxDate
             const isToday = isSameDay(d, today)
             const selected = selectedDate && isSameDay(d, selectedDate)

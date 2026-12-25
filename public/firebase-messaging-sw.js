@@ -33,7 +33,7 @@ messaging.onBackgroundMessage((payload) => {
     vibrate: [200, 100, 200],
     data: { url, ...(payload.data || {}) },
   }
-  self.registration.showNotification(title, options)
+  return self.registration.showNotification(title, options)
 })
 
 self.addEventListener('notificationclick', (e) => {
