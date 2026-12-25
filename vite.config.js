@@ -155,11 +155,22 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/trainer\//, /^\/cal\//, /^\/api\//, /^\/__\//], // календар (.ics), API і вхід Firebase (/__/auth) — з сервера, не index.html
         runtimeCaching: [
           {
-            urlPattern: /^\/trainer\//,
+            // Регулярка /^\/trainer\// тут не спрацьовувала (Workbox порівнює її з повною адресою https://…),
+            // тому тренажер щоразу завантажувався заново. Тепер — за шляхом.
+            urlPattern: ({ url }) => url.origin === self.location.origin && (url.pathname === '/trainer/index.html' || url.pathname === '/trainer/'),
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'trainer-cache',
-              expiration: { maxEntries: 4, maxAgeSeconds: 60 * 60 * 24 * 30 }
+              expiration: { maxEntries: 2, maxAgeSeconds: 60 * 60 * 24 * 30 }
+            }
+          },
+          {
+            // Озвучка інспектора: файли з хешем тексту в назві — кешуємо надовго
+            urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/trainer/voice/'),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'trainer-voice',
+              expiration: { maxEntries: 260, maxAgeSeconds: 60 * 60 * 24 * 30 }
             }
           },
           {
