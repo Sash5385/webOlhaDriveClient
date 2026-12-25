@@ -152,7 +152,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico}', 'instructor.jpg', 'olhadrive.jpg'],
         // 3D-тренажер (5 МБ) не в предзавантаженні: кешується лише при відкритті (runtimeCaching нижче).
         globIgnores: ['trainer/**', 'og-image.png'], // og-image — лише для соцмереж, у кеш застосунку не потрібен
-        navigateFallbackDenylist: [/^\/trainer\//, /^\/cal\//, /^\/api\//], // календар (.ics) і API — з сервера, не index.html
+        navigateFallbackDenylist: [/^\/trainer\//, /^\/cal\//, /^\/api\//, /^\/__\//], // календар (.ics), API і вхід Firebase (/__/auth) — з сервера, не index.html
         runtimeCaching: [
           {
             urlPattern: /^\/trainer\//,
