@@ -6,6 +6,7 @@ import { useToast } from '../../hooks/useToast'
 import { useBackClose } from '../../hooks/useBackButton'
 import { confirmAttendance, cancelBooking, createBooking, markSlotsUnavailable, releaseSlotRange, claimSlot, unclaimSlot, saveStudentNote, subscribeSlotsForDate, getAdminSettings, getAdminServices, subscribeMonthAvailability, sendStudentMessage } from '../../firebase/db'
 import { parseYMD, getMonthShort, getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, formatDateLabel } from '../../utils/date'
+import { fixedTotal } from '../../utils/slotPrice'
 import { isBlockedByLunchOn } from '../../utils/lunch'
 import { googleCalendarLink, downloadICS, onGoogleCalendarClick } from '../../utils/calendar'
 import { useWeekWeather } from '../../utils/weather'
@@ -129,17 +130,20 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
       if (i > 0 && !isVipStudent && slots[key]?.vipOnly) vipBlocked = true
     }
     // Фіксована ціна нового слота або погоджена вручну ціна уроку замінює все (як у functions/pricing.js)
-    const manualPrice = slots[`slot${time.replace(':', '')}`]?.fixedPrice || booking.manualPrice || null
+    const customPrice = profile?.customPrice > 0 ? Number(profile.customPrice) : null
+    const svc = services.find(s => s.id === booking.serviceId)
+    const hourPrice = sur => customPrice != null ? customPrice + sur
+      : svc ? Math.max(0, effectivePrice(svc, newDate) + sur - (booking.discountAmt || 0))
+        : ((booking.price || 0) - (booking.surcharge || 0)) / durationHours + sur
+    const manualPrice = fixedTotal(slots, newStartMin, durationHours, hourPrice) || booking.manualPrice || null
     if (manualPrice != null) return { newPrice: manualPrice, newSurcharge: 0, manualPrice, vipBlocked }
     // Індивідуальна ціна учня — за годину, без знижки
-    const customPrice = profile?.customPrice > 0 ? Number(profile.customPrice) : null
     if (customPrice != null) return { newPrice: Math.round(customPrice * durationHours) + newSurcharge, newSurcharge, noDiscount: true, vipBlocked }
     // Ціна: якщо є послуга — перераховуємо за її ціною на НОВУ дату (враховує
     // заплановану зміну ціни, напр. з 1 серпня); інакше — стара ціна + різниця надбавки.
     // Знижка діє на годину — при 2-годинному записі подвоюється тощо.
     const discountAmt = (booking.discountAmt || 0) * durationHours
     const oldSurcharge = booking.surcharge || 0
-    const svc = services.find(s => s.id === booking.serviceId)
     let newPrice = booking.price
     if (svc) {
       // тариф — за годину, тож множимо на тривалість (раніше 2-годинний запис після перенесення коштував як 1 год)
