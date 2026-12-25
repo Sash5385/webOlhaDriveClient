@@ -115,6 +115,8 @@ const scenarios = {
     const far = L.dayPlus(5)
     await p.locator('[data-testid^="rs-day-"]').first().waitFor()
     if (!(await p.getByTestId(`rs-day-${far}`).count())) await p.locator('.cal-nav-btn').last().click()
+    // Горизонт приходить із бази вже після відкриття вікна — чекаємо на нього, а не на стандартні 30 днів
+    for (let i = 0; i < 25 && !(await p.getByTestId(`rs-day-${far}`).isDisabled()); i++) await p.waitForTimeout(200)
     check(await p.getByTestId(`rs-day-${far}`).isDisabled(), 'день за горизонтом недоступний')
     await noErrors(errs, p); await p.close()
   },
