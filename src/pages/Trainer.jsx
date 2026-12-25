@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { ref, push } from 'firebase/database'
 import { db } from '../firebase/config'
 import { registerBackHandler } from '../hooks/useBackButton'
+import { TRAINER_URL } from '../utils/trainerUrl'
 import { dbFail } from '../errorReporter'
 
 // 3D-тренажер екзаменаційних маршрутів (статичний файл /trainer/index.html у iframe).
@@ -69,7 +70,7 @@ export default function Trainer({ user }) {
       <iframe
         ref={frameRef}
         title="3D-тренажер маршрутів"
-        src="/trainer/index.html"
+        src={TRAINER_URL}
         allow="autoplay"
         onLoad={() => { /* фокус у тренажер — клавіатура ПК працює одразу, без кліку по сцені */ try { frameRef.current?.focus(); frameRef.current?.contentWindow?.focus() } catch { /* без фокусу — працює після кліку */ } }}
         style={{ flex: 1, minHeight: 0, width: '100%', border: 0, display: 'block' }}

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { createHash } from 'node:crypto'
 
 // Термінове оновлення: у src/version.js рядок `export const APP_CRITICAL = true` —
 // клієнти перезавантажаться одразу (з анімацією), а не тихо при згортанні.
@@ -92,7 +93,14 @@ toast();
   }
 }
 
+// Відбиток файлу тренажера: iframe відкриває /trainer/index.html?v=<відбиток>, тож після його оновлення
+// учень одразу отримує новий (кеш service worker розрізняє адреси), а без змін — бере з кешу.
+function trainerHash() {
+  try { return createHash('sha1').update(readFileSync(resolve(__dirname, 'public/trainer/index.html'))).digest('hex').slice(0, 10) } catch { return 'x' }
+}
+
 export default defineConfig({
+  define: { __TRAINER_V__: JSON.stringify(trainerHash()) },
   build: {
     rollupOptions: {
       output: {
@@ -161,7 +169,7 @@ export default defineConfig({
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'trainer-cache',
-              expiration: { maxEntries: 2, maxAgeSeconds: 60 * 60 * 24 * 30 }
+              expiration: { maxEntries: 2, maxAgeSeconds: 60 * 60 * 24 * 30 } // 2 — поточна й попередня версії
             }
           },
           {
@@ -174,7 +182,8 @@ export default defineConfig({
             }
           },
           {
-            urlPattern: /^\/manifest\.json/,
+            // за шляхом: регулярка /^\/manifest/ не спрацьовувала (Workbox порівнює її з повною адресою)
+            urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname === '/manifest.json',
             handler: 'NetworkFirst',
             options: {
               cacheName: 'manifest-cache',
