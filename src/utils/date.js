@@ -66,3 +66,17 @@ export function isPast(date) {
   d.setHours(0,0,0,0)
   return d < today
 }
+
+// Момент (мс) «дата + година:хвилина» за київським часом — незалежно від поясу телефона.
+// Учень за кордоном чи з неправильним поясом інакше бачив би час уроку зі зсувом.
+const KYIV_FMT = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Kyiv', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+function kyivOffsetMs(ms) {
+  const p = Object.fromEntries(KYIV_FMT.formatToParts(new Date(ms)).map(x => [x.type, x.value]))
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000
+}
+export function kyivMs(ymd, h = 0, m = 0) {
+  const [y, mo, d] = ymd.split('-').map(Number)
+  const wall = Date.UTC(y, mo - 1, d, h || 0, m || 0)
+  const t = wall - kyivOffsetMs(wall)
+  return wall - kyivOffsetMs(t) // друга ітерація — точність біля переходу на літній/зимовий час
+}
