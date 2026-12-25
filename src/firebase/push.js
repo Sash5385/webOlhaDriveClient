@@ -1,6 +1,6 @@
 import { getMessaging, getToken, onMessage } from 'firebase/messaging'
 import { app } from './config'
-import { ref, set } from 'firebase/database'
+import { ref, set, remove } from 'firebase/database'
 import { db } from './config'
 
 // ⚠️ ЗГЕНЕРУЙ VAPID KEY В Firebase Console:
@@ -93,6 +93,16 @@ export async function requestNotificationPermission(uid, { interactive = false }
     console.error('FCM token error:', e)
     return null
   }
+}
+
+// Вихід з акаунту: цей пристрій більше не отримує сповіщення цього учня
+export async function removePushToken(uid) {
+  if (!uid) return
+  const id = getDeviceId()
+  await Promise.race([
+    Promise.all([remove(ref(db, `users/${uid}/fcmTokens/${id}`)), remove(ref(db, `studentTokens/${uid}/${id}`))]),
+    new Promise(r => setTimeout(r, 3000)), // без мережі вихід не блокуємо
+  ]).catch(() => {})
 }
 
 export function onForegroundMessage(callback) {

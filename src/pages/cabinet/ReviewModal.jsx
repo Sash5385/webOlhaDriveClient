@@ -63,6 +63,7 @@ export default function ReviewModal({ user, profile, booking, onClose, onDone })
           onChange={e => setText(e.target.value)}
           placeholder="Напишіть кілька слів про урок (необовʼязково)"
           rows={4}
+          maxLength={500}
           style={{
             width: '100%', boxSizing: 'border-box', borderRadius: RAD.md, border: '1px solid var(--border)',
             background: 'var(--surf-lo)', color: 'var(--text)', padding: 12, fontSize: 14,

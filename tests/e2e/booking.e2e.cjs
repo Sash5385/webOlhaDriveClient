@@ -149,8 +149,28 @@ const scenarios = {
     await noErrors(errs, p); await p.close()
   },
 
+  async 'скасований інструктором майбутній урок видно; чат гасить лічильник; вихід знімає пуш'(browser) {
+    const day = await L.seed(); const id = await L.seedBooking(day, '10:00'); const errs = []
+    await L.put(`bookings/${L.UID}/${id}/status`, 'cancelled'); await L.put(`bookings/${L.UID}/${id}/cancelledBy`, 'admin')
+    const p = await newPage(browser, errs)
+    await login(p); await openBookings(p)
+    check(await p.getByTestId(`booking-${id}`).isVisible(), 'картка скасованого уроку на місці')
+    await p.locator('.botnav-btn', { hasText: 'Чат' }).click(); await p.waitForTimeout(1200)
+    await L.put(`chatMeta/${L.UID}/unreadForStudent`, 2) // повідомлення прийшло у вже відкритий чат
+    check((await L.waitDb(`chatMeta/${L.UID}/unreadForStudent`, v => v === 0)) === 0, 'лічильник чату погас')
+    const dev = await p.evaluate(() => { let i = localStorage.getItem('id4_device_id'); if (!i) { i = 'dtest'; localStorage.setItem('id4_device_id', i) } return i })
+    await L.put(`studentTokens/${L.UID}/${dev}`, 'tok'); await L.put(`users/${L.UID}/fcmTokens/${dev}`, 'tok')
+    consoleClean(errs)
+    p.on('dialog', d => d.accept())
+    await p.goto(URL + '/cabinet/profile'); await p.getByLabel('Вийти з акаунту').click()
+    await p.waitForURL(u => !/cabinet/.test(u.pathname), { timeout: 10000 })
+    check(!(await L.read(`studentTokens/${L.UID}/${dev}`)) && !(await L.read(`users/${L.UID}/fcmTokens/${dev}`)), 'токен сповіщень видалено')
+    await p.close()
+  },
+
   async 'перенесення запису'(browser) {
     const day = await L.seed(); const day2 = L.dayPlus(3); const id = await L.seedBooking(day, '10:00'); const errs = []
+    await L.put(`bookings/${L.UID}/${id}/studentNote`, 'біля метро')
     const p = await newPage(browser, errs, { withBanner: true }) // з банером встановлення — як у нового користувача iPhone
     await login(p); await openBookings(p)
     await p.getByTestId(`booking-${id}`).getByTestId('reschedule-btn').click()
@@ -172,6 +192,7 @@ const scenarios = {
     check(all.length === 2, 'є стара та нова записи')
     check(old && old.status === 'cancelled' && old.cancelledBy === 'reschedule', 'стару скасовано з cancelledBy=reschedule')
     check(nw && nw.date === day2 && nw.time === '14:00' && nw.status !== 'cancelled', `нова запис на ${day2} 14:00`)
+    check(nw && nw.studentNote === 'біля метро', 'нотатка інструктору перейшла на новий час')
     check((await L.read(`timeslots/${day}/slot1000`)).available === true, 'старий слот 10:00 звільнено')
     const ns = await L.read(`timeslots/${day2}/slot1400`)
     check(ns && ns.available === false && ns.bookedBy === L.UID, 'новий слот 14:00 зайнято')

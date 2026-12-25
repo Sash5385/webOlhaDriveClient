@@ -38,9 +38,13 @@ export function useBookings(uid, profile) {
     .filter(b => new Date(b.date) < new Date(new Date().toDateString()))
     .sort((a, b) => new Date(`${b.date}T${b.time || '00:00'}`) - new Date(`${a.date}T${a.time || '00:00'}`))
 
+  // Скасовані уроки, час яких ще не настав: раніше картка просто зникала до самої дати. Перенесені не показуємо.
+  const cancelledSoon = bookings.filter(b => b.status === 'cancelled' && b.cancelledBy !== 'reschedule' && new Date(b.date) >= new Date(new Date().toDateString()))
+
   return {
     bookings,
     upcoming,
+    cancelledSoon,
     completed,
     schoolHours,
     completedHours,

@@ -6,6 +6,16 @@ import { restoreRangeUpdates } from '../utils/slotRules'
 import { track } from '../utils/analytics'
 import { guardAction, dbHas } from '../utils/actionGuard'
 
+// Чи є зв'язок із базою. Без нього запис «висів» би без відповіді, а потім створився б сам.
+// Після згортання телефона з'єднання відновлюється за мить — тому трохи чекаємо.
+let _connected = false
+onValue(ref(db, '.info/connected'), s => { _connected = s.val() === true })
+export const NO_CONNECTION = 'Немає зв’язку з інтернетом. Перевірте мережу й спробуйте ще раз.'
+export async function waitConnected(ms = 6000) {
+  for (let t = 0; !_connected && t < ms; t += 200) await new Promise(r => setTimeout(r, 200))
+  return _connected
+}
+
 // в”Ђв”Ђв”Ђ ACCESS CONTROL в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 // Заблокований адміном учень не бачить явного повідомлення про блок —
 // замість цього розклад виглядає повністю зайнятим, а приєднання до черги
@@ -75,7 +85,7 @@ export async function getSlotsForDate(date) {
   return maskSlots(snap.exists() ? snap.val() : {})
 }
 
-function classifyDay(slotsObj) {
+function classifyDay(slotsObj, isVip = true) {
   if (!slotsObj) return null
   // Рахуємо всі реальні слоти — і :00 (годинні від адміна), і :30
   // (напр. слот, що звільнився після скасування запису на пів години).
@@ -88,24 +98,25 @@ function classifyDay(slotsObj) {
     return /^slot\d{4}$/.test(key)
   })
   if (slots.length === 0) return null
-  const free  = slots.filter(([, s]) => s.available !== false).length
+  const free  = slots.filter(([, s]) => s.available !== false && (isVip || !s.vipOnly)).length
   const taken = slots.filter(([, s]) => s.available === false).length
   // Колір за станом зайнятості: якщо жодного зайнятого слота — день повністю
   // вільний (зелений), навіть якщо це лише один слот. Жовтий — коли частина
   // дня вже зайнята/заброньована. Червоний — коли вільних слотів не лишилось.
-  if (taken === 0) return 'free'
+  if (taken === 0 && free > 0) return 'free'
   if (free  === 0) return 'full'
   return 'partial'
 }
 
-export function subscribeMonthAvailability(year, month, callback) {
+// isVip=false — дні, де вільні лише VIP-місця, не показуємо як вільні
+export function subscribeMonthAvailability(year, month, callback, isVip = true) {
   const prefix = `${year}-${String(month + 1).padStart(2, '0')}-`
   const r = ref(db, 'timeslots')
   const handler = onValue(r, snap => {
     const all = snap.val() || {}
     const result = {}
     Object.entries(all).forEach(([date, slotsObj]) => {
-      if (date.startsWith(prefix)) result[date] = classifyDay(maskSlots(slotsObj))
+      if (date.startsWith(prefix)) result[date] = classifyDay(maskSlots(slotsObj), isVip)
     })
     callback(result)
   })

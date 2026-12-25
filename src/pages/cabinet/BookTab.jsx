@@ -1,7 +1,7 @@
 import { RAD } from "../../radius.js";
 import { tooCloseToBookings, intervalMessage } from "../../utils/bookingInterval.js";
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { subscribeSlotsForDate, createBooking, joinQueue, leaveQueue, subscribeQueueCounts, subscribeMyQueueEntry, getAdminSettings, getAdminServices, markSlotsUnavailable, releaseSlotRange, claimSlot, unclaimSlot, claimReservedSlot, setViewingSlot, clearViewingSlot, subscribeMonthAvailability } from '../../firebase/db'
+import { subscribeSlotsForDate, createBooking, joinQueue, leaveQueue, subscribeQueueCounts, subscribeMyQueueEntry, getAdminSettings, getAdminServices, markSlotsUnavailable, releaseSlotRange, claimSlot, unclaimSlot, claimReservedSlot, setViewingSlot, clearViewingSlot, subscribeMonthAvailability, waitConnected, NO_CONNECTION } from '../../firebase/db'
 import { getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, parseYMD } from '../../utils/date'
 import { ownDurMin, fixedTotal } from '../../utils/slotPrice'
 import { lunchForDate, isBlockedByLunchOn } from '../../utils/lunch'
@@ -254,10 +254,11 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
     const unsub = subscribeMonthAvailability(
       viewMonth.getFullYear(),
       viewMonth.getMonth(),
-      avail => setMonthAvail(avail)
+      avail => setMonthAvail(avail),
+      isVipStudent
     )
     return unsub
-  }, [viewMonth])
+  }, [viewMonth, isVipStudent])
 
   const days = useMemo(() => getMonthGrid(viewMonth.getFullYear(), viewMonth.getMonth()), [viewMonth])
 
@@ -334,6 +335,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
       return
     }
     setSubmitting(true)
+    if (!(await waitConnected())) { setSubmitting(false); showToast(NO_CONNECTION); return }
     try {
       const dateStr = formatDateYMD(selectedDate)
       const [bh, bm] = startTime.split(':').map(Number)

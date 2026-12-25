@@ -138,12 +138,18 @@ export default function Landing({ user, profile }) {
   // Ціна за годину для кожного напрямку — перша активна 1-годинна послуга цього типу.
   const schoolService = services.find(s => s.type === 'school' && Number(s.duration) === 60)
   const privateService = services.find(s => s.type === 'private' && Number(s.duration) === 60)
-  const schoolService2h = services.find(s => s.type === 'school' && Number(s.duration) === 120)
-  const privateService2h = services.find(s => s.type === 'private' && Number(s.duration) === 120)
+  // Ціна на сьогодні (з урахуванням запланованої зміни). 2 години — дві по годині: саме так рахується запис
+  const priceNow = svc => (svc.nextPrice != null && svc.nextPriceFrom && new Date().toLocaleDateString('sv-SE') >= svc.nextPriceFrom) ? svc.nextPrice : svc.price
+  const has2h = type => services.some(s => s.type === type && Number(s.duration) === 120)
 
   const goAuth = () => nav(user && profile ? '/cabinet' : '/auth')
   const goRegister = () => nav(user && profile ? '/cabinet' : '/auth')
-  const goBookSlot = (date, time) => nav(user && profile ? `/cabinet?date=${date}&time=${time}` : '/auth')
+  const goBookSlot = (date, time) => {
+    const to = `/cabinet?date=${date}&time=${time}`
+    if (user && profile) { nav(to); return }
+    localStorage.setItem('redirectAfterLogin', to) // після входу повертаємо саме до вибраного часу
+    nav('/auth')
+  }
 
   const nearestSlot = upcomingSlots[0]
 
@@ -220,16 +226,16 @@ export default function Landing({ user, profile }) {
                 <div className="pricing-bubble" style={{ '--c': colorOfService(schoolService.colorId) }}>
                   <div className="pricing-bubble-icon">🎓</div>
                   <div className="pricing-bubble-lbl">Автошкола</div>
-                  <div className="pricing-bubble-num">{schoolService.price}<span>₴/год</span></div>
-                  {schoolService2h && <div className="pricing-bubble-sub">2 год — <b>{schoolService2h.price}₴</b></div>}
+                  <div className="pricing-bubble-num">{priceNow(schoolService)}<span>₴/год</span></div>
+                  {has2h('school') && <div className="pricing-bubble-sub">2 год — <b>{2 * priceNow(schoolService)}₴</b></div>}
                 </div>
               )}
               {privateService && (
                 <div className="pricing-bubble" style={{ '--c': colorOfService(privateService.colorId) }}>
                   <div className="pricing-bubble-icon">🚙</div>
                   <div className="pricing-bubble-lbl">Приватні</div>
-                  <div className="pricing-bubble-num">{privateService.price}<span>₴/год</span></div>
-                  {privateService2h && <div className="pricing-bubble-sub">2 год — <b>{privateService2h.price}₴</b></div>}
+                  <div className="pricing-bubble-num">{priceNow(privateService)}<span>₴/год</span></div>
+                  {has2h('private') && <div className="pricing-bubble-sub">2 год — <b>{2 * priceNow(privateService)}₴</b></div>}
                 </div>
               )}
             </div>
