@@ -62,8 +62,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
   // цього типу. Кроку "Послуга" більше немає: тривалість і ціну конкретного
   // запису визначає сам обраний слот (slot.durMin), а не вибір учня.
   const baseService = useMemo(
-    () => services.find(s => s.active !== false && s.type === effectiveType && Number(s.duration) === 60)
-       || services.find(s => s.type === effectiveType && Number(s.duration) === 60),
+    () => services.find(s => s.active !== false && !s.archived && s.type === effectiveType && Number(s.duration) === 60),
     [services, effectiveType]
   )
   const [today] = useState(() => { const d = new Date(); d.setHours(0,0,0,0); return d })
@@ -339,6 +338,11 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
         // Фінальна перевірка: заборонити якщо будь-який покритий слот є VIP (для звичайних учнів)
         if (slotMin > bookStartMin && !isVipStudent && slots[key]?.vipOnly) {
           showToast('Неможливо записатись: наступна година є VIP-слотом')
+          setSubmitting(false)
+          return
+        }
+        if (slotMin > bookStartMin && !isPrivateStudent && slots[key]?.privateOnly) {
+          showToast('Неможливо записатись: наступна година — лише для приватних учнів')
           setSubmitting(false)
           return
         }
