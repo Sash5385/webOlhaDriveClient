@@ -163,6 +163,17 @@ export default function App() {
     return unsub
   }, [])
 
+  // Тап по пушу, коли застосунок уже відкритий: воркер пушів не може сам змінити адресу — надсилає посилання сюди
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    const onMsg = (e) => {
+      if (e.data?.type !== 'push-nav') return
+      try { const u = new URL(e.data.url, window.location.origin); navigate(u.pathname + u.search) } catch { /* зіпсоване посилання */ }
+    }
+    navigator.serviceWorker.addEventListener('message', onMsg)
+    return () => navigator.serviceWorker.removeEventListener('message', onMsg)
+  }, [navigate])
+
   useEffect(() => {
     if (!user) return
     return onForegroundMessage((payload) => {
@@ -243,6 +254,12 @@ export default function App() {
     }
   }
 
+  // Після реєстрації сервер переносить картку, яку вів інструктор (знижка, VIP), за кілька секунд — перечитуємо
+  const onProfileSaved = async () => {
+    await reloadProfile()
+    ;[4000, 12000].forEach(ms => setTimeout(() => reloadProfile().catch(() => {}), ms))
+  }
+
   const handleBook = (booking) => {
     pendingBookingRef.current = booking
     navigate('/auth')
@@ -297,7 +314,7 @@ export default function App() {
       <Route path="/auth" element={
         user && profile
           ? <Navigate to="/cabinet" replace />
-          : <Auth user={user} profile={profile} profileLoading={profileLoading} onProfileSaved={reloadProfile} />
+          : <Auth user={user} profile={profile} profileLoading={profileLoading} onProfileSaved={onProfileSaved} />
       } />
 
       {/* 3D-тренажер маршрутів — для всіх (результати зберігаються лише для авторизованих) */}

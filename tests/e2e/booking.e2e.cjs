@@ -252,6 +252,15 @@ const scenarios = {
     await noErrors(errs, p); await p.close()
   },
 
+  async 'тап по пушу у відкритому застосунку веде за посиланням'(browser) {
+    await L.seed(); const errs = []
+    const p = await newPage(browser, errs); await login(p); await p.waitForTimeout(2500) // вхід завершив власні переходи
+    await p.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'push-nav', url: 'https://site/cabinet/bookings' } })))
+    await p.waitForTimeout(800)
+    check(await p.evaluate(() => location.pathname) === '/cabinet/bookings', 'перехід на «Записи»: ' + p.url())
+    await noErrors(errs, p); await p.close()
+  },
+
   async 'черга на зайняте місце'(browser) {
     const day = await L.seed(); await L.seedTakenByOther(day, '14:00'); const errs = []
     const p = await newPage(browser, errs, { withBanner: true }) // з банером встановлення — як у нового користувача iPhone
@@ -493,7 +502,8 @@ const scenarios = {
   try {
     await waitFor(URL)
     const only = process.env.E2E_ONLY
-    for (const [name, fn] of Object.entries(scenarios)) {
+    const [part, parts] = (process.env.E2E_SHARD || '1/1').split('/').map(Number) // «2/3» — кожен третій сценарій, починаючи з другого (паралельні запуски)
+    for (const [name, fn] of Object.entries(scenarios).filter((_, i) => i % parts === part - 1)) {
       if (only && !name.includes(only)) continue
       console.log('Сценарій: ' + name)
       try { await fn(browser) } catch (e) { fail.push(name + ': ' + e.message.split('\n')[0]); console.error('  ✗ виняток:', e.message.split('\n').slice(0, 3).join(' | ')) }

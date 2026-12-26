@@ -139,11 +139,13 @@ export default function Landing({ user, profile }) {
   useEffect(() => subscribeApprovedReviews(setAppReviews), [])
 
   // Ціна за годину для кожного напрямку — перша активна 1-годинна послуга цього типу.
-  const schoolService = services.find(s => s.type === 'school' && Number(s.duration) === 60)
-  const privateService = services.find(s => s.type === 'private' && Number(s.duration) === 60)
+  // Спершу діюча послуга — її ціною й запишуть (як у BookTab)
+  const hourOf = type => { const all = services.filter(s => s && s.type === type && Number(s.duration) === 60); return all.find(s => s.active !== false && !s.archived) || all[0] }
+  const schoolService = hourOf('school')
+  const privateService = hourOf('private')
   // Ціна на сьогодні (з урахуванням запланованої зміни). 2 години — дві по годині: саме так рахується запис
   const priceNow = svc => (svc.nextPrice != null && svc.nextPriceFrom && new Date().toLocaleDateString('sv-SE') >= svc.nextPriceFrom) ? svc.nextPrice : svc.price
-  const has2h = type => services.some(s => s.type === type && Number(s.duration) === 120)
+  const has2h = type => services.some(s => s && s.type === type && s.active !== false && !s.archived && Number(s.duration) === 120)
 
   const goAuth = () => nav(user && profile ? '/cabinet' : '/auth')
   const goRegister = () => nav(user && profile ? '/cabinet' : '/auth')
