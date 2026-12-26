@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { subscribeMyBookings, getConfirmedSchoolHours, getCompletedHours } from '../firebase/db'
+import { subscribeMyBookings, getConfirmedSchoolHours, getCompletedHours, isBookingPast } from '../firebase/db'
 import { kyivToday } from '../utils/date'
 import { auth } from '../firebase/config'
 
@@ -34,10 +34,11 @@ export function useBookings(uid, profile) {
   const schoolHours = getConfirmedSchoolHours(bookings) + manualHours
   const completedHours = getCompletedHours(bookings)
   const today = kyivToday() // дати уроків — київські, пояс телефона не важить
-  const upcoming = bookings.filter(b => b.status !== 'cancelled' && b.date >= today)
-  // Історія: усі записи з минулою датою (незалежно від статусу), найновіші першими
+  // Урок, що вже закінчився сьогодні, — в історії, а не серед найближчих
+  const upcoming = bookings.filter(b => b.status !== 'cancelled' && !isBookingPast(b))
+  // Історія: проведені й скасовані з минулою датою, найновіші першими. Перенесені не показуємо — замість них є новий урок
   const completed = bookings
-    .filter(b => b.date < today)
+    .filter(b => (b.status === 'cancelled' ? b.date < today && b.cancelledBy !== 'reschedule' : isBookingPast(b)))
     .sort((a, b) => new Date(`${b.date}T${b.time || '00:00'}`) - new Date(`${a.date}T${a.time || '00:00'}`))
 
   // Скасовані уроки, час яких ще не настав: раніше картка просто зникала до самої дати. Перенесені не показуємо.

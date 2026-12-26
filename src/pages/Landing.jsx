@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTheme } from '../hooks/useTheme'
-import { getAdminServices, getUpcomingFreeSlots, subscribeApprovedReviews } from '../firebase/db'
+import { getAdminServices, getAdminSettings, getUpcomingFreeSlots, subscribeApprovedReviews } from '../firebase/db'
 import { parseYMD, getDayName, getMonthShort, formatDateYMD } from '../utils/date'
+import { pluralize } from '../utils/format'
 import './Landing.css'
 import { dbFail } from '../errorReporter'
 
@@ -93,6 +94,8 @@ export default function Landing({ user, profile }) {
   const [termsOpen, setTermsOpen] = useState(false)
   const [services, setServices] = useState([])
   const [upcomingSlots, setUpcomingSlots] = useState([])
+  const [changeHours, setChangeHours] = useState(24) // строк скасування з налаштувань інструктора
+  useEffect(() => { getAdminSettings().then(s => setChangeHours(s?.minChangeHours ?? 24)).catch(() => {}) }, [])
   const [installPrompt, setInstallPrompt] = useState(null)
   const [installed, setInstalled] = useState(false)
 
@@ -255,7 +258,7 @@ export default function Landing({ user, profile }) {
               <div className="next-slot-big">{slotDayLabel(nearestSlot.date)}, {slotDateShort(nearestSlot.date)} · {nearestSlot.time}</div>
               <div className="next-slot-sub">
                 {upcomingSlots.length > 1
-                  ? `Ще ${upcomingSlots.length - 1} вільних варіантів цього тижня`
+                  ? `Ще ${upcomingSlots.length - 1}${upcomingSlots.length === 12 ? '+' : ''} ${pluralize(upcomingSlots.length - 1, ['вільний варіант', 'вільні варіанти', 'вільних варіантів'])}`
                   : 'Встигни записатись, поки є місце'}
               </div>
               <button className="next-slot-cta" onClick={() => goBookSlot(nearestSlot.date, nearestSlot.time)}>📅 Забронювати</button>
@@ -319,7 +322,7 @@ export default function Landing({ user, profile }) {
             <div className="flow-step">
               <div className="flow-num">3</div>
               <div className="flow-body">
-                <div className="flow-title">Автошкола: 40 уроків</div>
+                <div className="flow-title">Автошкола: 40 годин</div>
                 <div className="flow-desc">Проходиш повний курс з документами</div>
                 <div className="flow-progress">
                   <div className="flow-progress-bar"></div>
@@ -337,7 +340,7 @@ export default function Landing({ user, profile }) {
               <div className="flow-num">4</div>
               <div className="flow-body">
                 <div className="flow-title">Авто-перехід на приватні</div>
-                <div className="flow-desc">Після 40 уроків автошколи перейдемо на приватні уроки — для шліфування навичок</div>
+                <div className="flow-desc">Після 40 годин автошколи перейдемо на приватні уроки — для шліфування навичок</div>
               </div>
             </div>
 
@@ -499,7 +502,7 @@ export default function Landing({ user, profile }) {
                 <div className="terms-num">1</div>
                 <div>
                   <div className="terms-heading">Скасування та перенесення</div>
-                  <div className="terms-text">Скасування або перенесення заняття можливі не пізніше ніж за 24 години до початку. У разі неявки учня без попередження — заняття підлягає компенсації в повному обсязі. Оплата здійснюється по завершенню заняття готівкою або переказом на картку.</div>
+                  <div className="terms-text">Скасування або перенесення заняття можливі не пізніше ніж за {changeHours} год до початку. У разі неявки учня без попередження — заняття підлягає компенсації в повному обсязі. Оплата здійснюється по завершенню заняття готівкою або переказом на картку.</div>
                 </div>
               </div>
               <div className="terms-item">

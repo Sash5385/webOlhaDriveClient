@@ -23,7 +23,7 @@ import Trainer from './pages/Trainer'
 // першому вході — раз показали (banner з'явився), більше не пропонуємо,
 // незалежно від того, встановив користувач чи закрив). Android/Chrome —
 // нативний beforeinstallprompt; iOS Safari його не підтримує, тож для
-// iPhone показуємо власну підказку "Поділитися → На екран Домівка".
+// iPhone показуємо власну підказку "Поділитися → На початковий екран".
 // У нативному Capacitor-застосунку (вже встановлений) банер не потрібен.
 // Окремо від кнопки в футері лендингу (Landing.jsx) — той самий event,
 // два незалежні споживачі, показується лише той, що зараз на екрані.
@@ -88,7 +88,7 @@ function InstallBanner() {
       <div style={{flex:1, minWidth:0}}>
         <div style={{fontSize:13, fontWeight:800, color:'var(--text)'}}>Встановіть застосунок</div>
         <div style={{fontSize:11, color:'var(--dim)', marginTop:2}}>
-          {ios && !deferredPrompt ? 'Поділитися → «На екран Домівка»' : 'Швидкий доступ з головного екрана, без браузера'}
+          {ios && !deferredPrompt ? 'Поділитися → «На початковий екран»' : 'Швидкий доступ з головного екрана, без браузера'}
         </div>
       </div>
       {deferredPrompt && (
@@ -120,6 +120,7 @@ export default function App() {
   const [user, setUser] = useState(null)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [profileLoading, setProfileLoading] = useState(false) // увійшли, анкета ще завантажується
   const pendingBookingRef = useRef(null)
 
   // Тренажер — у кеш заздалегідь, щоб відкривався одразу (див. utils/trainerPreload.js)
@@ -141,12 +142,21 @@ export default function App() {
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u)
       if (u) {
-        const p = await getUserProfile(u.uid)
+        setProfileLoading(true)
+        // Без звʼязку пробуємо далі: порожній профіль показав би анкету новачка вже зареєстрованому учню
+        let p
+        for (;;) {
+          try { p = await getUserProfile(u.uid); break }
+          catch { await new Promise(r => setTimeout(r, 3000)) }
+          if (auth.currentUser?.uid !== u.uid) return
+        }
         setProfile(p)
+        setProfileLoading(false)
         requestNotificationPermission(u.uid).catch(() => {})
         markFirstLoginIfNew(u.uid).catch(() => {})
       } else {
         setProfile(null)
+        setProfileLoading(false)
       }
       setLoading(false)
     })
@@ -287,7 +297,7 @@ export default function App() {
       <Route path="/auth" element={
         user && profile
           ? <Navigate to="/cabinet" replace />
-          : <Auth user={user} profile={profile} onProfileSaved={reloadProfile} />
+          : <Auth user={user} profile={profile} profileLoading={profileLoading} onProfileSaved={reloadProfile} />
       } />
 
       {/* 3D-тренажер маршрутів — для всіх (результати зберігаються лише для авторизованих) */}

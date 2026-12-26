@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getCalendarState, requestCalendarToken } from "../firebase/db";
 
 // Підписка на календар уроків (.ics за секретним посиланням).
@@ -12,7 +12,16 @@ export function useCalendarSync(uid, showToast, { prefetch = false } = {}) {
   const [calSubscribed, setCalSubscribed] = useState(false);
   const [calLoaded, setCalLoaded] = useState(false);
   const [calBusy, setCalBusy] = useState(false);
-  const prefetchCal = () => requestCalendarToken(false).then(setCalToken).catch(() => {});
+  const pending = useRef(null); // запит посилання, що вже йде: другий паралельний створив би інше посилання
+  const askToken = reset => {
+    if (pending.current && !reset) return pending.current;
+    const p = requestCalendarToken(reset);
+    const clear = () => { if (pending.current === p) pending.current = null; };
+    pending.current = p;
+    p.then(clear, clear);
+    return p;
+  };
+  const prefetchCal = () => askToken(false).then(setCalToken).catch(() => {});
   useEffect(() => {
     if (!uid) return;
     let alive = true;
@@ -35,7 +44,7 @@ export function useCalendarSync(uid, showToast, { prefetch = false } = {}) {
     if (calBusy) return;
     if (calToken && !reset) { openCal(calToken); return; }
     setCalBusy(true);
-    try { const t = await requestCalendarToken(reset); setCalToken(t); openCal(t); }
+    try { const t = await askToken(reset); setCalToken(t); openCal(t); }
     catch { showToast?.("Не вдалося. Перевірте інтернет."); }
     finally { setCalBusy(false); }
   };

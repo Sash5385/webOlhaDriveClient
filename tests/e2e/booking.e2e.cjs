@@ -387,6 +387,77 @@ const scenarios = {
     await noErrors(errs, p); await p.close()
   },
 
+  async 'черга: урок на сусідній час закриває запрошення, вихід прибирає банер'(browser) {
+    const day = await L.seed(); const errs = []; const until = Date.now() + 18e5
+    for (const t of ['14:00', '16:00']) {
+      const key = `${day}_${t}`
+      await L.put(`queue/${key}/entries/${L.UID}`, { uid: L.UID, name: 'Тест Учень', phone: '+380501112233', studentType: 'private', durationHours: 1, status: 'offered', addedAt: 1 })
+      await L.put(`userQueue/${L.UID}/${key}`, true)
+      await L.put(`users/${L.UID}/queueOffers/${key}`, { date: day, time: t, until, slotKey: key, ...(t === '16:00' && { shared: true }) })
+      await L.put(`timeslots/${day}/slot${t.replace(':', '')}/offeredTo/${L.UID}`, { until })
+    }
+    const p = await newPage(browser, errs); await login(p)
+    await p.getByTestId('offer-16:00').getByText('хто перший підтвердить').waitFor({ timeout: 8000 })
+    check(/\d+ (січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)/.test(await p.getByTestId('offer-14:00').innerText()), 'дата в банері — словами')
+    // 13:00 + 14:00 — двогодинний урок, що накриває запрошення на 14:00
+    await pickDay(p, `day-${day}`)
+    await p.getByTestId('slot-14:00').click(); await p.getByTestId('slot-13:00').click()
+    await p.getByTestId('book-confirm').click()
+    await p.waitForSelector('[data-testid=success-close]', { timeout: 10000 })
+    const list = Object.values((await L.read(`bookings/${L.UID}`)) || {})
+    check(list.length === 1 && list[0].time === '13:00' && list[0].durationHours === 2, `урок 13:00 на 2 год (є: ${list[0]?.time}, ${list[0]?.durationHours})`)
+    check(!(await L.waitDb(`users/${L.UID}/queueOffers/${day}_14:00`, v => v === null)), 'запрошення на 14:00 закрито')
+    await p.getByTestId('success-close').click()
+    check(await p.getByTestId('offer-14:00').count() === 0, 'банера на 14:00 немає')
+    await p.locator('.botnav-btn', { hasText: 'Черга' }).click()
+    await p.getByText('Вийти з черги').click()
+    check(!(await L.waitDb(`users/${L.UID}/queueOffers/${day}_16:00`, v => v === null)), 'вихід з черги прибрав запрошення')
+    await p.getByTestId('offer-16:00').waitFor({ state: 'detached', timeout: 8000 })
+    await noErrors(errs, p); await p.close()
+  },
+
+  async 'черга: фіксована ціна місця у вікнах'(browser) {
+    const day = await L.seed(); await L.seedTakenByOther(day, '14:00'); const errs = []
+    await L.put(`timeslots/${day}/slot1400/fixedPrice`, 777)
+    const p = await newPage(browser, errs); await login(p)
+    await pickDay(p, `day-${day}`)
+    await p.getByTestId('slot-14:00').click()
+    check(/777/.test(await p.getByTestId('queue-price').innerText()), 'вікно «Стати в чергу?» показує фіксовану ціну')
+    await p.getByTestId('queue-confirm').click()
+    await p.waitForSelector('[data-testid=success-close]', { timeout: 10000 })
+    check(/777/.test(await p.locator('.dialog').innerText()), 'у підтвердженні та сама ціна')
+    await noErrors(errs, p); await p.close()
+  },
+
+  async 'головна: лише час, на який можна записатись'(browser) {
+    await L.seed(); const errs = []
+    await L.put('admin_settings/bookCutoffHours', 60); await L.put('admin_settings/minChangeHours', 12)
+    await L.put('timeslots', { [L.dayPlus(2)]: { slot1000: { time: '10:00', available: true } }, [L.dayPlus(3)]: { slot1200: { time: '12:00', available: true }, slot1500: { time: '15:00', available: true } } })
+    const p = await newPage(browser, errs)
+    await p.goto(URL + '/')
+    await p.locator('.next-slot-big').waitFor({ timeout: 10000 })
+    check(/15:00/.test(await p.locator('.next-slot-big').innerText()), 'найближче вікно — після мінімального строку запису й не в обід')
+    check((await p.locator('.next-slot-card').innerText()).includes('Встигни записатись'), 'інших варіантів не обіцяно')
+    await p.getByText('Умови відвідування').first().click()
+    await p.getByText('за 12 год до початку').waitFor({ timeout: 5000 })
+    await p.close()
+  },
+
+  async 'відгук пропонується один раз за запуск'(browser) {
+    await L.seed(); const errs = []
+    for (const [i, n] of [-1, -2, -9].entries()) await L.put(`bookings/${L.UID}/rv${i}`, { id: 'rv' + i, date: L.dayPlus(n), time: '10:00', durationHours: 1, price: 600, serviceId: 'svc1', serviceName: 'Урок', serviceType: 'private', status: 'confirmed', studentName: 'Тест Учень', createdAt: 1 })
+    await L.put(`bookings/${L.UID}/rvmoved`, { id: 'rvmoved', date: L.dayPlus(-1), time: '12:00', durationHours: 1, serviceName: 'Урок', serviceType: 'private', status: 'cancelled', cancelledBy: 'reschedule', studentName: 'Тест Учень', createdAt: 1 })
+    const p = await newPage(browser, errs); await login(p)
+    await p.getByText('Як пройшов урок?').waitFor({ timeout: 10000 })
+    await p.locator('.dialog').getByRole('button', { name: 'Пізніше' }).click()
+    await p.waitForTimeout(1500)
+    check(await p.getByText('Як пройшов урок?').count() === 0, 'після «Пізніше» вікно не повертається за інший урок')
+    await openBookings(p)
+    check(await p.getByText('Завершені (3)').isVisible(), 'у завершених лише проведені уроки')
+    check(await p.getByText('Показати скасовані').count() === 0, 'перенесений урок у скасованих не показано')
+    await noErrors(errs, p); await p.close()
+  },
+
   // utils/actionGuard.js: «мертвий клік» і «Виникла помилка», коли результату дії немає в базі
   async 'автоперевірка дій'(browser) {
     await L.seed()

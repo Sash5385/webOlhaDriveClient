@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useBackClose } from '../../hooks/useBackButton'
 import { submitReview } from '../../firebase/db'
 import './BookTab.css'
+import { formatDateLabel, parseYMD } from '../../utils/date'
 import { pluralize } from '../../utils/format'
 
 const STARS = [1, 2, 3, 4, 5]
@@ -39,7 +40,7 @@ export default function ReviewModal({ user, profile, booking, onClose, onDone })
         <div className="dialog-icon">⭐</div>
         <div className="dialog-title">Як пройшов урок?</div>
         <div className="dialog-sub">
-          {booking.serviceName} · {booking.date}<br />
+          {booking.serviceName} · {formatDateLabel(parseYMD(booking.date))}<br />
           Ваш відгук зʼявиться на сайті
         </div>
 

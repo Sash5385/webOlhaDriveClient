@@ -1,6 +1,6 @@
 import { RAD } from "../../radius.js";
 import { useState, useEffect } from 'react'
-import { subscribeUserQueue, leaveQueue } from '../../firebase/db'
+import { subscribeUserQueue, leaveQueue, getAdminSettings, waitConnected, NO_CONNECTION } from '../../firebase/db'
 import { formatDateLabel, parseYMD } from '../../utils/date'
 import { useToast } from '../../hooks/useToast'
 import './NotifTab.css'
@@ -17,10 +17,12 @@ function formatSlotDate(dateStr) {
   } catch { return dateStr }
 }
 
-export default function QueueTab({ user }) {
+export default function QueueTab({ user, offers = {} }) {
   const { showToast, ToastEl } = useToast()
   const [slots, setSlots] = useState(null)
   const [leaving, setLeaving] = useState(null)
+  const [autoQueue, setAutoQueue] = useState(true) // черга записує сама чи надсилає запрошення
+  useEffect(() => { getAdminSettings().then(s => setAutoQueue(s?.queueAutoFifo !== false)).catch(() => {}) }, [])
 
   useEffect(() => {
     if (!user?.uid) return
@@ -29,6 +31,7 @@ export default function QueueTab({ user }) {
 
   const handleLeave = async (slot) => {
     setLeaving(slot.slotKey)
+    if (!(await waitConnected())) { setLeaving(null); showToast(NO_CONNECTION); return }
     try {
       await leaveQueue(user.uid, slot.date, slot.time)
     } catch (e) {
@@ -54,7 +57,7 @@ export default function QueueTab({ user }) {
         <div style={{ fontSize:40, marginBottom:14 }}>⏳</div>
         <div style={{ fontSize:15, fontWeight:700, color:'var(--text)', marginBottom:6 }}>Черга порожня</div>
         <div style={{ fontSize:13, color:'var(--dim)', lineHeight:1.5 }}>
-          Коли слот зайнятий — натисни на нього<br/>і стань у чергу. Ми повідомимо, коли місце звільниться.
+          Коли слот зайнятий — натисни на нього<br/>і стань у чергу. {autoQueue ? 'Щойно місце звільниться — запишемо вас автоматично.' : 'Щойно місце звільниться — надішлемо запрошення.'}
         </div>
       </div>
     )
@@ -67,7 +70,8 @@ export default function QueueTab({ user }) {
       </div>
 
       {active.map(slot => {
-        const isOffered = slot.status === 'offered'
+        const offer = offers[slot.slotKey]
+        const isOffered = slot.status === 'offered' && !!offer // строк запрошення минув — знову просто в черзі
         const isLeaving = leaving === slot.slotKey
         return (
           <div key={slot.slotKey} className="notif-card" style={{

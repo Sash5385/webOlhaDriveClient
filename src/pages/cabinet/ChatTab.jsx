@@ -2,7 +2,7 @@ import { RAD } from "../../radius.js";
 import { useState, useEffect, useRef } from 'react'
 import {
   subscribeStudentChat, sendStudentMessage, markDirectChatRead, subscribeDirectUnread, clearStudentChat,
-  subscribeGeneralChat, sendGeneralMessage, editStudentMessage, editGeneralMessage,
+  subscribeGeneralChat, sendGeneralMessage, editStudentMessage, editGeneralMessage, waitConnected, NO_CONNECTION,
 } from '../../firebase/db'
 import { useToast } from '../../hooks/useToast'
 import './ChatTab.css'
@@ -39,6 +39,7 @@ function DirectChat({ user, profile }) {
   const send = async () => {
     if (!text.trim() || sending) return
     setSending(true)
+    if (!(await waitConnected())) { setSending(false); showToast(NO_CONNECTION); return }
     try {
       if (editing) {
         await editStudentMessage(user.uid, editing, text.trim())
@@ -195,6 +196,7 @@ function GeneralChat({ user, profile }) {
   const send = async () => {
     if (!text.trim() || sending) return
     setSending(true)
+    if (!(await waitConnected())) { setSending(false); showToast(NO_CONNECTION); return }
     try {
       const name = profile?.name || 'Учень'
       if (editing) {

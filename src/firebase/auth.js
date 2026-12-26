@@ -13,6 +13,8 @@ let confirmationResult = null
 export const isIOSDevice = () => /iPad|iPhone|iPod/.test(navigator.userAgent)
 // In-app browsers (Viber, Telegram, Instagram) block Firebase storage
 export const isInAppBrowser = () => {
+  // Застосунок, встановлений на «Домівку» iPhone, теж не має «Safari/» в UA — але це не Viber
+  if (navigator.standalone === true) return false
   const ua = navigator.userAgent
   return /Viber|FBAN|FBAV|Instagram|TelegramBot|Line\//.test(ua) ||
     (isIOSDevice() && !/Safari\//.test(ua) && !/CriOS/.test(ua) && !/FxiOS/.test(ua))
@@ -20,15 +22,12 @@ export const isInAppBrowser = () => {
 
 export function initRecaptcha(containerId = 'recaptcha-container', force = false, onSolved = null, onExpired = null) {
   if (recaptchaVerifier && !force) return recaptchaVerifier
-  if (recaptchaVerifier) {
-    try { recaptchaVerifier.clear() } catch {}
-    recaptchaVerifier = null
-  }
+  clearRecaptcha()
   recaptchaVerifier = new RecaptchaVerifier(auth, containerId, {
     size: isIOSDevice() ? 'normal' : 'invisible',
     callback: onSolved ?? (() => {}),
     'expired-callback': () => {
-      recaptchaVerifier = null
+      clearRecaptcha() // без clear() блок лишається зайнятим, і нова перевірка не створюється
       if (onExpired) onExpired()
     },
   })
@@ -71,11 +70,27 @@ export async function verifySmsCode(code) {
   return result.user
 }
 
-export async function resetRecaptcha() {
-  if (recaptchaVerifier) {
-    try { recaptchaVerifier.clear() } catch {}
-    recaptchaVerifier = null
+// Прибирає лише перевірку «я не робот»; надісланий код лишається чинним
+export function clearRecaptcha() {
+  if (!recaptchaVerifier) return
+  try { recaptchaVerifier.clear() } catch {}
+  recaptchaVerifier = null
+}
+
+export function getCodeErrorMessage(code) {
+  switch (code) {
+    case 'auth/invalid-verification-code':
+    case 'auth/missing-verification-code': return 'Невірний код'
+    case 'auth/code-expired':
+    case 'auth/session-expired': return 'Код застарів. Натисніть «Надіслати ще раз»'
+    case 'auth/too-many-requests': return 'Забагато спроб. Спробуй пізніше або використай Email'
+    case 'auth/user-disabled': return 'Акаунт заблоковано'
+    default: return 'Не вдалося перевірити код. Перевірте інтернет і спробуйте ще раз'
   }
+}
+
+export async function resetRecaptcha() {
+  clearRecaptcha()
   confirmationResult = null
 }
 

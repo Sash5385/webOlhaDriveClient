@@ -2,14 +2,14 @@ import { RAD } from "../radius.js";
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { track } from '../utils/analytics'
-import { sendSmsCode, verifySmsCode, resetRecaptcha, getSmsErrorMessage, renderRecaptcha, isIOSDevice, isInAppBrowser, signInWithGoogle, signOut } from '../firebase/auth'
+import { sendSmsCode, verifySmsCode, resetRecaptcha, clearRecaptcha, getSmsErrorMessage, getCodeErrorMessage, renderRecaptcha, isIOSDevice, isInAppBrowser, signInWithGoogle, signOut } from '../firebase/auth'
 import { signInWithEmail, signUpWithEmail, sendPasswordReset } from '../firebase/auth-email'
-import { saveUserProfile, getUserProfile } from '../firebase/db'
+import { saveUserProfile, getUserProfile, getAdminSettings } from '../firebase/db'
 import { useTheme } from '../hooks/useTheme'
 import { useToast } from '../hooks/useToast'
 import { normalizePhone, formatPhone } from '../utils/format'
 import './Auth.css'
-import { COUNTRIES, getCountry } from '../phoneCountries'
+import { COUNTRIES, getCountry, nationalDigits } from '../phoneCountries'
 
 const iosDevice = isIOSDevice()
 const inAppBrowser = isInAppBrowser()
@@ -19,10 +19,10 @@ const EXPERIENCES = [
   { id: 'has_license', name: 'Маю посвідчення, не маю досвіду водіння' },
 ]
 
-const TERMS_TEXT = `Умови відвідування уроків водіння
+const termsText = hours => `Умови відвідування уроків водіння
 
 1. Скасування та перенесення:
-Скасування або перенесення заняття можливі не пізніше ніж за 24 години до початку.
+Скасування або перенесення заняття можливі не пізніше ніж за ${hours} год до початку.
 У разі неявки учня на заняття без попередження, заняття підлягає компенсації в повному обсязі.
 Оплата здійснюється по завершенню заняття готівкою або переказом на картку.
 
@@ -45,7 +45,7 @@ const TERMS_TEXT = `Умови відвідування уроків водін�
 7. Згода з умовами:
 Запис на заняття означає повну згоду з даними умовами.`
 
-export default function Auth({ user, profile, onProfileSaved }) {
+export default function Auth({ user, profile, profileLoading, onProfileSaved }) {
   useTheme()
   const { showToast, ToastEl } = useToast()
   const nav = useNavigate()
@@ -60,7 +60,7 @@ export default function Auth({ user, profile, onProfileSaved }) {
   }, [loc.search])
 
   // step: 'phone' | 'sms' | 'survey'
-  const [step, setStep] = useState(user && !profile ? 'survey' : 'phone')
+  const [step, setStep] = useState(user && !profile && !profileLoading ? 'survey' : 'phone')
   
   // email step
   const [email, setEmail] = useState('')
@@ -105,12 +105,15 @@ export default function Auth({ user, profile, onProfileSaved }) {
   const [experience, setExperience] = useState('no_license')
   const [filmingConsent, setFilmingConsent] = useState(true)
   const [termsAgreed, setTermsAgreed] = useState(false)
+  const [changeHours, setChangeHours] = useState(24) // строк скасування з налаштувань інструктора
+  useEffect(() => { getAdminSettings().then(s => setChangeHours(s?.minChangeHours ?? 24)).catch(() => {}) }, [])
   const [savingProfile, setSavingProfile] = useState(false)
   const [surveyNameError, setSurveyNameError] = useState('')
 
   useEffect(() => {
-    if (user && !profile) setStep('survey')
-  }, [user, profile])
+    // Поки профіль вантажиться, анкету новачка не показуємо — людина може бути вже зареєстрована
+    if (user && !profile && !profileLoading) setStep('survey')
+  }, [user, profile, profileLoading])
 
   useEffect(() => {
     if (step === 'phone' && authMode === 'sms') {
@@ -127,6 +130,8 @@ export default function Auth({ user, profile, onProfileSaved }) {
         console.error('[reCAPTCHA init]', e)
         if (iosDevice) setPhoneError(getSmsErrorMessage(e.code))
       })
+      // Блок із галочкою зникає разом із кроком — прибираємо й перевірку, інакше після повернення її не видно
+      return clearRecaptcha
     }
   }, [step, authMode])
 
@@ -161,6 +166,7 @@ export default function Auth({ user, profile, onProfileSaved }) {
       setCodeError(getSmsErrorMessage(e.code))
       setResendCaptchaNeeded(false)
     })
+    return clearRecaptcha
   }, [resendCaptchaNeeded])
 
   // ─── PHONE ───────────────────────────────────────────
@@ -209,7 +215,7 @@ export default function Auth({ user, profile, onProfileSaved }) {
       }
     } catch (e) {
       console.error(e)
-      setCodeError('Невірний код')
+      setCodeError(getCodeErrorMessage(e.code))
     } finally {
       setVerifying(false)
     }
@@ -217,7 +223,7 @@ export default function Auth({ user, profile, onProfileSaved }) {
 
   const handleResend = async () => {
     setCodeError('')
-    await resetRecaptcha()
+    clearRecaptcha() // код із попередньої SMS лишається чинним
 
     if (iosDevice) {
       setResendCaptchaNeeded(true)
@@ -498,10 +504,10 @@ export default function Auth({ user, profile, onProfileSaved }) {
                 className="phone-input"
                 type="tel"
                 placeholder="__ ___ ____"
-                maxLength={getCountry(phoneIso).max}
+                maxLength={20}
                 inputMode="numeric"
                 value={phoneInput}
-                onChange={e=>setPhoneInput(e.target.value.replace(/\D/g,'').slice(0,getCountry(phoneIso).max))}
+                onChange={e=>setPhoneInput(nationalDigits(e.target.value,phoneIso))}
                 autoFocus
               />
             </div>
@@ -684,10 +690,10 @@ export default function Auth({ user, profile, onProfileSaved }) {
                   className="phone-input"
                   type="tel"
                   placeholder="__ ___ ____"
-                  maxLength={getCountry(surveyIso).max}
+                  maxLength={20}
                   inputMode="numeric"
                   value={surveyPhone}
-                  onChange={e=>setSurveyPhone(e.target.value.replace(/\D/g,'').slice(0,getCountry(surveyIso).max))}
+                  onChange={e=>setSurveyPhone(nationalDigits(e.target.value,surveyIso))}
                 />
               </div>
             </div>
@@ -748,7 +754,7 @@ export default function Auth({ user, profile, onProfileSaved }) {
 
           {termsOpen && !termsAgreed && (
             <div style={{background:'var(--surface)',borderRadius:RAD.md,padding:'14px 16px',marginTop:-8,marginBottom:12,boxShadow:'var(--shadow)'}}>
-              <pre style={{fontSize:12,lineHeight:1.7,color:'var(--dim)',whiteSpace:'pre-wrap',fontFamily:'inherit',margin:0,maxHeight:200,overflowY:'auto'}}>{TERMS_TEXT}</pre>
+              <pre style={{fontSize:12,lineHeight:1.7,color:'var(--dim)',whiteSpace:'pre-wrap',fontFamily:'inherit',margin:0,maxHeight:200,overflowY:'auto'}}>{termsText(changeHours)}</pre>
               <a href="/privacy.html" target="_blank" rel="noreferrer" style={{display:'inline-block',marginTop:8,fontSize:12,color:'var(--accent)'}}>Політика конфіденційності</a>
               <button className="btn-primary" style={{marginTop:12}} onClick={()=>{setTermsAgreed(true);setTermsOpen(false)}}>
                 Погоджуюсь ✓

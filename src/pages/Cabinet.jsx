@@ -50,7 +50,8 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
   const forceUpdate = async () => {
     try {
       const regs = await navigator.serviceWorker?.getRegistrations?.() || []
-      await Promise.all(regs.map(r => r.unregister()))
+      // Push SW (/firebase-push/) лишаємо — інакше зникає підписка на сповіщення
+      await Promise.all(regs.filter(r => !(r.scope || '').includes('firebase-push')).map(r => r.unregister()))
       if (window.caches) {
         const keys = await caches.keys()
         await Promise.all(keys.map(k => caches.delete(k)))
@@ -77,7 +78,15 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
   }, [loc.search])
 
   const [userQueue, setUserQueue] = useState([])
-  const [queueOffers, setQueueOffers] = useState({})
+  const [allOffers, setAllOffers] = useState({})
+  // Час для строку запрошень: «ще N хв» цокає, а прострочені зникають самі
+  const [now, setNow] = useState(() => Date.now())
+  const queueOffers = useMemo(() => Object.fromEntries(Object.entries(allOffers).filter(([, o]) => o?.until > now)), [allOffers, now])
+  useEffect(() => {
+    if (!Object.keys(allOffers).length) return
+    const t = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(t)
+  }, [allOffers])
   const [selectedOffer, setSelectedOffer] = useState(null)
   useBackClose(!!selectedOffer, () => setSelectedOffer(null))
   const [offerSubmitting, setOfferSubmitting] = useState(false)
@@ -98,8 +107,11 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
     const reqId = new URLSearchParams(loc.search).get('review')
     const requested = reqId && bookingsData.bookings.find(b => b.id === reqId && b.status !== 'cancelled' && !b.reviewed && !reviewDismissed.has(b.id))
     if (requested) { setReviewBooking(requested); return }
+    // Сама пропозиція — одна за запуск і лише про нещодавній урок (останні 3 дні)
+    if (reviewDismissed.size) return
+    const recentFrom = Date.now() - 3 * 86400000
     const candidate = bookingsData.bookings
-      .filter(b => b.status === 'confirmed' && isBookingPast(b) && !b.reviewed && !reviewDismissed.has(b.id))
+      .filter(b => b.status === 'confirmed' && isBookingPast(b) && !b.reviewed && new Date(`${b.date}T${b.time || '00:00'}`) > recentFrom)
       .sort((a, b) => new Date(`${b.date}T${b.time || '00:00'}`) - new Date(`${a.date}T${a.time || '00:00'}`))[0]
     if (candidate) setReviewBooking(candidate)
   }, [bookingsData.bookings, reviewDismissed, reviewBooking, loc.search])
@@ -173,13 +185,7 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
 
   useEffect(() => {
     if (!user?.uid) return
-    return subscribeQueueOffers(user.uid, offers => {
-      const now = Date.now()
-      const valid = Object.fromEntries(
-        Object.entries(offers).filter(([, o]) => o.until > now)
-      )
-      setQueueOffers(valid)
-    })
+    return subscribeQueueOffers(user.uid, offers => { setNow(Date.now()); setAllOffers(offers) })
   }, [user?.uid])
 
   const handleClaimOffer = async () => {
@@ -309,7 +315,7 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
 
       {/* QUEUE OFFER BANNERS */}
       {Object.entries(queueOffers).map(([slotKey, offer]) => {
-        const minsLeft = Math.max(0, Math.round((offer.until - Date.now()) / 60000))
+        const minsLeft = Math.max(0, Math.round((offer.until - now) / 60000))
         return (
           <div key={slotKey} data-testid={`offer-${offer.time}`} onClick={() => setSelectedOffer({ slotKey, offer })}
             style={{
@@ -320,9 +326,9 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
             }}>
             <span style={{fontSize:20}}>🎉</span>
             <div style={{flex:1}}>
-              <div style={{fontSize:13, fontWeight:800, color:'var(--green)'}}>Слот зарезервовано для вас!</div>
+              <div style={{fontSize:13, fontWeight:800, color:'var(--green)'}}>{offer.shared ? 'Звільнилось місце — хто перший підтвердить' : 'Слот зарезервовано для вас!'}</div>
               <div style={{fontSize:11, color:'var(--dim)', marginTop:2}}>
-                {offer.date} о {offer.time} · ще {minsLeft} хв
+                {formatDateLabel(new Date(offer.date + 'T12:00:00'))} о {offer.time} · ще {minsLeft} хв
               </div>
             </div>
             <div style={{fontSize:11, fontWeight:700, color:'var(--green)'}}>Підтвердити →</div>
@@ -344,7 +350,7 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
           {displayedTab === 'book' && <BookTab user={user} profile={profile} bookingsData={bookingsData} notifParams={notifParams} />}
           {displayedTab === 'bookings' && <BookingsTab user={user} profile={profile} bookingsData={bookingsData} />}
           {displayedTab === 'progress' && <ProgressTab user={user} profile={profile} bookingsData={bookingsData} />}
-          {displayedTab === 'queue' && <QueueTab user={user} />}
+          {displayedTab === 'queue' && <QueueTab user={user} offers={queueOffers} />}
           {displayedTab === 'chat' && <ChatTab user={user} profile={profile} />}
           {displayedTab === 'notifications' && <NotifTab user={user} onSeen={markNotifsSeen} />}
           {displayedTab === 'profile' && <ProfileTab user={user} profile={profile} bookingsData={bookingsData} onProfileUpdate={onProfileUpdate} />}
@@ -417,7 +423,7 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
 
       {selectedOffer && (() => {
         const { offer } = selectedOffer
-        const minsLeft = Math.max(0, Math.round((offer.until - Date.now()) / 60000))
+        const minsLeft = Math.max(0, Math.round((offer.until - now) / 60000))
         const dateLabel = formatDateLabel(new Date(offer.date + 'T12:00:00'))
         return (
           <div
@@ -446,10 +452,10 @@ export default function Cabinet({ user, profile, onProfileUpdate }) {
                 fontSize:30, boxShadow:'0 6px 20px rgba(74,222,128,0.4)',
               }}>🎉</div>
               <div style={{fontSize:18, fontWeight:900, color:'var(--text)', textAlign:'center', marginBottom:6}}>
-                Слот зарезервовано!
+                {offer.shared ? 'Звільнилось місце!' : 'Слот зарезервовано!'}
               </div>
               <div style={{fontSize:13, color:'var(--dim)', textAlign:'center', marginBottom:20}}>
-                Підтвердіть запис або відмовтесь від слоту
+                {offer.shared ? 'Запрошення отримали всі в черзі — місце буде за тим, хто підтвердить першим' : 'Підтвердіть запис або відмовтесь від слоту'}
               </div>
               <div style={{
                 background:'var(--surface-hi)', borderRadius:RAD.md, overflow:'hidden',

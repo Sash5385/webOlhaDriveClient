@@ -30,9 +30,18 @@ export async function getFirebaseSwReg() {
   const regs = await navigator.serviceWorker.getRegistrations()
   // Use a unique scope to avoid conflict with VitePWA's sw.js (both default to scope /)
   // Without a unique scope, Firebase SW stays in "waiting" and push events go to VitePWA SW
-  const existing = regs.find(r => r.scope?.includes('firebase-push'))
-  if (existing) return existing
-  return navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/firebase-push/' })
+  const reg = regs.find(r => r.scope?.includes('firebase-push'))
+    || await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/firebase-push/' })
+  // Підписатись на push можна лише з активним воркером: одразу після реєстрації він ще встановлюється,
+  // getToken падав, і сповіщень не було аж до наступного запуску застосунку
+  const sw = !reg.active && (reg.installing || reg.waiting)
+  if (sw) await new Promise(resolve => {
+    const done = () => { if (sw.state === 'activated' || sw.state === 'redundant') resolve() }
+    sw.addEventListener('statechange', done)
+    done()
+    setTimeout(resolve, 10000)
+  })
+  return reg
 }
 
 // iPhone/iPad (iPadOS 13+ видає себе за Mac, тому ще перевіряємо тач).

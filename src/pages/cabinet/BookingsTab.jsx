@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useToast } from '../../hooks/useToast'
 import { useBackClose } from '../../hooks/useBackButton'
-import { waitConnected, NO_CONNECTION, confirmAttendance, cancelBooking, getBooking, createBooking, markSlotsUnavailable, releaseSlotRange, claimSlot, unclaimSlot, saveStudentNote, subscribeSlotsForDate, getAdminSettings, getAdminServices, subscribeMonthAvailability, sendStudentMessage } from '../../firebase/db'
+import { waitConnected, NO_CONNECTION, confirmAttendance, cancelBooking, getBooking, createBooking, markSlotsUnavailable, releaseSlotRange, closeOffersInRange, claimSlot, unclaimSlot, saveStudentNote, subscribeSlotsForDate, getAdminSettings, getAdminServices, subscribeMonthAvailability, sendStudentMessage } from '../../firebase/db'
 import { parseYMD, getMonthShort, getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, formatDateLabel , kyivMs } from '../../utils/date'
 import { fixedTotal, ownDurMin, hourlyPrice } from '../../utils/slotPrice'
 import { stickyCheck, timeToMin } from '../../utils/sticky'
@@ -243,6 +243,8 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
         if (newDate === booking.date) await markSlotsUnavailable(booking.date, booking.time, durationHours, interval).catch(() => {})
         throw createErr
       }
+      // Запрошення з черги на цей час використано — інакше банер створив би другий урок
+      await closeOffersInRange(user.uid, newDate, selectedTime, durationHours).catch(() => {})
       // 3. Скасовуємо старий запис (відновлює старі слоти)
       await cancelBooking(user.uid, booking.id, { isReschedule: true })
       // 4. Закриваємо слоти (фантомні 30-хв + повна тривалість)
@@ -268,7 +270,7 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
         <div className="dialog-handle" />
         <div className="dialog-title" style={{ fontSize: 16, marginBottom: 4 }}>📅 Перенести урок</div>
         <div style={{ fontSize: 12, color: 'var(--dim)', marginBottom: 14, textAlign: 'center' }}>
-          {booking.serviceName} · {booking.date} о {booking.time}
+          {booking.serviceName} · {formatDateLabel(parseYMD(booking.date))} о {booking.time}
         </div>
         <div data-testid="rs-step" style={{ fontSize: 12, color: 'var(--dim)', marginBottom: 10, textAlign: 'center', fontWeight: 700 }}>
           Крок {step} з 3 · {STEP_LABELS[step - 1]}
@@ -406,6 +408,10 @@ export default function BookingsTab({ user, profile, bookingsData }) {
   useEffect(() => { getAdminServices().then(setServices).catch(dbFail('bookings:services2')) }, [])
   const named = list => (list || []).map(b => (b.serviceName ? b : { ...b, serviceName: services.find(s => s.id === b.serviceId)?.name || 'Урок' }))
   const upcoming = named(upcomingRaw), completed = named(completedRaw), cancelledSoon = named(cancelledSoonRaw)
+  // Історія: проведені/очікувані окремо від скасованих (скасовані згорнуті під кнопкою)
+  const doneList = completed.filter(b => b.status !== 'cancelled')
+  const cancelledList = completed.filter(b => b.status === 'cancelled')
+  const [showCancelled, setShowCancelled] = useState(false)
   const [rescheduleBooking, setRescheduleBooking] = useState(null)
   const [cancelConfirmId, setCancelConfirmId] = useState(null)
   const [toast, setToast] = useState(null)
@@ -432,6 +438,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
   const doConfirm = async (b) => {
     if (confirmingId) return
     setConfirmingId(b.id)
+    if (!(await waitConnected())) { setConfirmingId(null); showToast(NO_CONNECTION, 'error'); return }
     try { await confirmAttendance(user.uid, b.id); showToast('Дякуємо! Інструктор побачить підтвердження') }
     catch { showToast('Не вдалося підтвердити', 'error') }
     finally { setConfirmingId(null) }
@@ -447,6 +454,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
   const sendLate = async (b, min) => {
     if (lateSending) return
     setLateSending(true)
+    if (!(await waitConnected())) { setLateSending(false); showToast(NO_CONNECTION, 'error'); return }
     try {
       await sendStudentMessage(user.uid, `⏱ Запізнююсь на ${min} хв на урок о ${b.time}. Вибачте!`)
       setLateSent({ id: b.id, min })
@@ -461,7 +469,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
   const googleReviewUrl = typeof adminSettings.googleReviewUrl === 'string' && /^https:\/\//i.test(adminSettings.googleReviewUrl)
     ? adminSettings.googleReviewUrl : ''
   const googleReviewAfter = Number(adminSettings.googleReviewAfter) > 0 ? Number(adminSettings.googleReviewAfter) : 5
-  const lessonsDone = completed.filter(b => b.status === 'confirmed').length
+  const lessonsDone = doneList.filter(b => b.status === 'confirmed').length
   const showGoogleReview = !!googleReviewUrl && !gReviewHidden && lessonsDone >= googleReviewAfter
 
   const toastTimer = useRef(null)
@@ -488,7 +496,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
     if (!(await waitConnected())) { showToast(NO_CONNECTION, 'error'); return }
     try {
       await cancelBooking(user.uid, booking.id)
-      showToast(`Урок ${booking.date} о ${booking.time} скасовано`)
+      showToast(`Урок ${formatDateLabel(parseYMD(booking.date))} о ${booking.time} скасовано`)
     } catch (e) {
       showToast('Помилка: ' + e.message, 'error')
     }
@@ -712,9 +720,23 @@ export default function BookingsTab({ user, profile, bookingsData }) {
           )}
           {completed.length > 0 && (
             <>
-              <div className="section-title" style={{ fontSize: 14, fontWeight: 800, color: '#fff', textAlign: 'center' }}>Завершені ({completed.length})</div>
-              {(showAllCompleted ? completed : completed.slice(0, 10)).map(b => renderCard(b, true))}
-              {completed.length > 10 && (
+              <div className="section-title" style={{ fontSize: 14, fontWeight: 800, color: '#fff', textAlign: 'center' }}>Завершені ({doneList.length})</div>
+              {(showAllCompleted ? doneList : doneList.slice(0, 10)).map(b => renderCard(b, true))}
+              {cancelledList.length > 0 && (
+                <button
+                  onClick={() => setShowCancelled(v => !v)}
+                  style={{
+                    display:'block', width:'100%', margin:'8px 0 16px', padding:'10px 16px',
+                    borderRadius:RAD.md, border:'1px solid rgba(255,255,255,0.1)',
+                    background:'rgba(255,255,255,0.04)', color:'var(--dim)',
+                    fontSize:13, fontWeight:600, cursor:'pointer', fontFamily:'inherit',
+                  }}
+                >
+                  {showCancelled ? '▲ Сховати скасовані' : `▼ Показати скасовані (${cancelledList.length})`}
+                </button>
+              )}
+              {showCancelled && cancelledList.map(b => renderCard(b, true))}
+              {doneList.length > 10 && (
                 <button
                   onClick={() => setShowAllCompleted(v => !v)}
                   style={{
@@ -724,7 +746,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
                     fontSize:13, fontWeight:600, cursor:'pointer', fontFamily:'inherit',
                   }}
                 >
-                  {showAllCompleted ? '▲ Сховати' : `▼ Показати всі (${completed.length})`}
+                  {showAllCompleted ? '▲ Сховати' : `▼ Показати всі (${doneList.length})`}
                 </button>
               )}
             </>

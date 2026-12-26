@@ -1,7 +1,8 @@
 // E2E механізму оновлення (service worker + version guard у vite.config.js), без Firebase:
 // 1) перший візит — сторінка НЕ перезавантажується, коли service worker встановлюється й бере її під контроль
 //    (інакше стирається введене на вході/реєстрації);
-// 2) нова версія на сервері — відкрита вкладка сама перезавантажується на неї.
+// 2) нова версія на сервері — видима сторінка НЕ перезавантажується (введене лишається), а щойно застосунок
+//    згорнули — переходить на неї.
 // Дві справжні збірки (A і B з різною версією) у тимчасовій теці; сервер читає файли з диска на кожен запит,
 // тож «деплой» B — це підміна файлів. src/version.js тимчасово змінюється для збірки B і завжди відновлюється.
 // Запуск: npm run test:sw (локально: CHROME_PATH=/opt/pw-browsers/chromium npm run test:sw)
@@ -41,7 +42,6 @@ const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': '
     let loads = 0; p.on('load', () => loads++)
     console.log('Сценарій: перший візит і оновлення версії')
     await p.goto(`http://localhost:${PORT}/`)
-    // активний SW; у клієнтах (clientsClaim) він ще й бере сторінку під контроль — саме тоді і було зайве перезавантаження
     const ready = await p.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(r => !!r.active), new Promise(r => setTimeout(() => r(false), 30000))]))
     check(ready, 'service worker встановився й активний')
     if (await p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r?.active?.state !== 'activated'))) await p.waitForTimeout(2000)
@@ -49,11 +49,19 @@ const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': '
     await p.waitForTimeout(3000) // час на можливе (зайве) перезавантаження
     check(loads === 1, `перший візит без перезавантаження (завантажень: ${loads})`)
     copyDir(B, SRV) // «деплой» нової версії
+    await p.evaluate(() => { const i = document.createElement('input'); i.id = 'typed'; i.value = 'введене'; document.body.appendChild(i) })
     await p.evaluate(() => navigator.serviceWorker.ready.then(r => r.update())).catch(() => {})
-    // 60 с — із запасом на інтервал перевірки version.json (45 с)
-    const t0 = Date.now(); while (loads < 2 && Date.now() - t0 < 60000) await p.waitForTimeout(500)
-    await p.waitForLoadState('load'); await p.waitForTimeout(1000)
-    check(loads >= 2, 'відкрита вкладка перезавантажилась після нової версії')
+    await p.waitForTimeout(50000) // із запасом на інтервал перевірки version.json (45 с)
+    check(loads === 1 && await p.locator('#typed').inputValue() === 'введене', 'видима сторінка не перезавантажилась, введене на місці')
+    // Застосунок згорнули
+    await p.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true })
+      Object.defineProperty(document, 'hidden', { get: () => true, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }).catch(() => {})
+    const t0 = Date.now(); while (loads < 2 && Date.now() - t0 < 15000) await p.waitForTimeout(300)
+    await p.waitForLoadState('load'); await p.waitForTimeout(1500)
+    check(loads >= 2, 'після згортання сторінка перезавантажилась')
     check((await p.content()).includes('vSWTEST.B'), 'на сторінці нова версія')
   } finally { await browser.close(); server.close(); fs.rmSync(TMP, { recursive: true, force: true }) }
   if (fail.length) { console.error(`\nПровалено: ${fail.length}`); process.exit(1) }

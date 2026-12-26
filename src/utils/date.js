@@ -30,9 +30,15 @@ export function getDayName(dayIndex) {
   return DAYS_UA[dayIndex]
 }
 
+const MONTHS_UA_GEN = [
+  'січня','лютого','березня','квітня','травня','червня',
+  'липня','серпня','вересня','жовтня','листопада','грудня'
+]
+
+// «Сб, 12 грудня»
 export function formatDateLabel(date) {
   const d = new Date(date)
-  return `${DAYS_UA[d.getDay()]}, ${d.getDate()} ${MONTHS_UA[d.getMonth()]}`
+  return `${DAYS_UA[d.getDay()]}, ${d.getDate()} ${MONTHS_UA_GEN[d.getMonth()]}`
 }
 
 export function getMonthGrid(year, month) {

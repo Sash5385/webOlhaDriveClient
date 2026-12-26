@@ -18,6 +18,15 @@ export function getCountry(iso) {
   return COUNTRIES.find(c => c.iso === iso) || DEFAULT_COUNTRY
 }
 
+// Те, що ввели або вставили в поле номера, → цифри національного номера: без коду країни й «0» на початку
+// (0671234567, 380671234567 і +380 67 123 45 67 — це 671234567; раніше зайве обрізалось з кінця)
+export function nationalDigits(raw, iso) {
+  const c = getCountry(iso), cc = c.code.slice(1)
+  let d = String(raw || '').replace(/\D/g, '').replace(/^0+/, '')
+  if (d.length > c.max && d.startsWith(cc)) d = d.slice(cc.length).replace(/^0+/, '')
+  return d.slice(0, c.max)
+}
+
 // "+380981234567" -> { country, national }. Без "+" — UA і цифри як є.
 export function splitPhone(e164) {
   const s = String(e164 || '').trim()

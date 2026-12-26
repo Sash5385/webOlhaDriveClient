@@ -1,11 +1,12 @@
 ﻿import {
-  ref, get, set, update, push, onValue, remove, increment, onDisconnect, runTransaction, query, orderByKey, limitToLast
+  ref, get, set, update, push, onValue, remove, increment, onDisconnect, runTransaction, query, orderByKey, limitToLast, serverTimestamp
 } from 'firebase/database'
 import { db, auth } from './config'
 import { restoreRangeUpdates } from '../utils/slotRules'
 import { track } from '../utils/analytics'
 import { guardAction, dbHas } from '../utils/actionGuard'
-import { kyivMs } from '../utils/date'
+import { kyivMs, kyivToday } from '../utils/date'
+import { isBlockedByLunchOn } from '../utils/lunch'
 
 // Чи є зв'язок із базою. Без нього запис «висів» би без відповіді, а потім створився б сам.
 // Після згортання телефона з'єднання відновлюється за мить — тому трохи чекаємо.
@@ -131,26 +132,26 @@ export function subscribeMonthAvailability(year, month, callback, who = {}) {
 
 // Найближчі вільні слоти (для тизера на лендингу) — одноразова вибірка
 // перших `limit` вільних слотів, починаючи з поточного моменту.
+// Лише те, на що справді можна записатись: ті самі межі, що й у розкладі кабінету
+// (мінімум годин до уроку, обід, на скільки днів відкрито календар).
 export async function getUpcomingFreeSlots(limit = 6) {
-  const snap = await get(ref(db, 'timeslots'))
+  const [snap, setSnap] = await Promise.all([get(ref(db, 'timeslots')), get(ref(db, 'admin_settings'))])
   if (!snap.exists()) return []
   const all = snap.val()
-  const now = new Date()
-  const todayYMD = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-  const nowMin = now.getHours() * 60 + now.getMinutes()
+  const settings = setSnap.val() || {}
+  const todayYMD = kyivToday()
+  const minStart = Date.now() + (Number(settings.bookCutoffHours) || 0) * 3600000
+  const lastYMD = new Date(Date.parse(todayYMD) + (settings.calendarOpenDays ?? 30) * 86400000).toISOString().slice(0, 10)
 
   const result = []
-  for (const date of Object.keys(all).filter(d => d >= todayYMD).sort()) {
+  for (const date of Object.keys(all).filter(d => d >= todayYMD && d <= lastYMD).sort()) {
     const slotsObj = maskHeldSlots(all[date])
     if (!slotsObj) continue
     const times = Object.entries(slotsObj)
       .filter(([key, s]) => /^slot\d{4}$/.test(key) && s && s.available !== false && !s.adminBlocked && !s.vipOnly && !s.privateOnly && !s.personal)
+      .filter(([key, s]) => kyivMs(date, Number(key.slice(4, 6)), Number(key.slice(6, 8))) > minStart
+        && (s.lunchOverride || !isBlockedByLunchOn(settings, date, `${key.slice(4, 6)}:${key.slice(6, 8)}`)))
       .map(([key]) => `${key.slice(4, 6)}:${key.slice(6, 8)}`)
-      .filter(time => {
-        if (date !== todayYMD) return true
-        const [h, m] = time.split(':').map(Number)
-        return h * 60 + m > nowMin
-      })
       .sort()
     for (const time of times) {
       result.push({ date, time })
@@ -304,7 +305,7 @@ export async function joinQueue(uid, date, time, studentType, durationHours = 1,
       durationHours,
       name,
       phone,
-      addedAt: Date.now(),
+      addedAt: serverTimestamp(), // черга рахується за часом сервера, а не годинником телефона
       status: 'waiting'
     },
     [`userQueue/${uid}/${slotKey}`]: true,
@@ -323,11 +324,23 @@ export async function claimReservedSlot(date, time, uid) {
   await update(ref(db, '/'), updates)
 }
 
+// Учень записався або переніс урок на цей час — усі його пропозиції з черги всередині цього часу використано
+export async function closeOffersInRange(uid, date, time, durationHours = 1) {
+  const toMin = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + (m || 0) }
+  const from = toMin(time), to = from + durationHours * 60
+  const offers = (await get(ref(db, `users/${uid}/queueOffers`))).val() || {}
+  for (const slotKey of Object.keys(offers)) {
+    const [d, t] = slotKey.split('_')
+    if (d === date && toMin(t) >= from && toMin(t) < to) await claimReservedSlot(d, t, uid)
+  }
+}
+
 export async function leaveQueue(uid, date, time) {
   const slotKey = `${date}_${time}`
   await guardAction('вихід з черги', update(ref(db, '/'), {
     [`queue/${slotKey}/entries/${uid}`]: null,
     [`userQueue/${uid}/${slotKey}`]: null,
+    [`users/${uid}/queueOffers/${slotKey}`]: null, // інакше банер запрошення лишався й вів у помилку
   }), dbHas(`queue/${slotKey}/entries/${uid}`, v => v == null))
 }
 
