@@ -57,7 +57,8 @@ export function restoreRangeUpdates(day, prefix, startMin, durMin, opts = {}) {
       upd[`${prefix}${id}`] = null
       continue
     }
-    upd[`${prefix}${id}/available`] = true
+    // Закритий інструктором вручну час після скасування уроку знову стає закритим, а не вільним для учнів
+    upd[`${prefix}${id}/available`] = node.adminBlocked !== true
     upd[`${prefix}${id}/time`] = slotTimeAt(min)
     upd[`${prefix}${id}/phantom`] = null
     upd[`${prefix}${id}/bookingStart`] = null
