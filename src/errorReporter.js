@@ -29,9 +29,11 @@ export function reportError(error, extra = "") {
   try {
     if (sent >= MAX_PER_SESSION) return;
     if (typeof navigator !== "undefined" && BOT_UA.test(navigator.userAgent || "")) return;
-    const message = String((error && error.message) || error || "").slice(0, 300);
+    const text = String((error && error.message) || error || "");
+    // Місце збою («db-write settings:537») — у тексті: інакше всі відмови бази зливаються в один рядок
+    const message = (text && extra && extra.length <= 80 && error && error.stack ? `${text.slice(0, 210)} [${extra}]` : text).slice(0, 300);
     const stack = String((error && error.stack) || extra || "").slice(0, 1500);
-    if (!message || IGNORE.some((re) => re.test(message) || re.test(stack))) return;
+    if (!message || IGNORE.some((re) => re.test(text) || re.test(stack))) return;
     const key = message + stack.slice(0, 80);
     if (seen.has(key)) return;
     seen.add(key);

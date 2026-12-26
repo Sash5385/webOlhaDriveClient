@@ -21,6 +21,14 @@ jobs:
     # e2e може бути пропущено (skip_e2e) — тоді деплой іде без нього
     if: ${{ !cancelled() && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped') }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
+    permissions:
+      actions: write
+      contents: read
+      checks: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,6 +58,14 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # Два пуші підряд: старіший деплой не має перезаписати новіший
+      - name: Чи це останній коміт гілки
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TIP=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          if [ "$TIP" != "$GITHUB_SHA" ]; then echo "::notice::Є новіший коміт ($TIP) — його викладе свій запуск"; gh run cancel "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY"; sleep 120; exit 1; fi
 
       - name: Deploy hosting to Firebase
         uses: FirebaseExtended/action-hosting-deploy@v0
