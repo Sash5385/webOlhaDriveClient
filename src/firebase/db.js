@@ -1,10 +1,11 @@
 ﻿import {
-  ref, get, set, update, push, onValue, off, remove, increment, onDisconnect, runTransaction, query, orderByKey, limitToLast
+  ref, get, set, update, push, onValue, remove, increment, onDisconnect, runTransaction, query, orderByKey, limitToLast
 } from 'firebase/database'
 import { db, auth } from './config'
 import { restoreRangeUpdates } from '../utils/slotRules'
 import { track } from '../utils/analytics'
 import { guardAction, dbHas } from '../utils/actionGuard'
+import { kyivMs } from '../utils/date'
 
 // Чи є зв'язок із базою. Без нього запис «висів» би без відповіді, а потім створився б сам.
 // Після згортання телефона з'єднання відновлюється за мить — тому трохи чекаємо.
@@ -37,6 +38,7 @@ function maskHeldSlots(slotsObj) {
   const invited = slot => !!uid && slotsObj[slot]?.offeredTo?.[uid]?.until > now
   Object.entries(slotsObj).forEach(([k, s]) => {
     let v = s
+    if (s?.adminBlocked && s.available !== false) v = { ...v, available: false } // закрито інструктором — ніколи не вільне
     if (uid && s?.offeredTo?.[uid] && !invited(k)) v = { ...v, offeredTo: { ...v.offeredTo, [uid]: null } }
     if (s?.hold?.until > now && s.available !== false && !invited(s.hold.slot)) v = { ...v, available: false }
     out[k] = v
@@ -55,7 +57,8 @@ export async function getUserProfile(uid) {
   // без завершеної анкети — це НЕ реєстрація, інакше повторний вхід (особливо
   // Google в один клік) пропускає анкету з іменем/телефоном.
   if (!data.profile) return null
-  return { ...data.profile, isVip: data.isVip || false, discount: data.discount || 0, customPrice: data.customPrice ?? null, hoursOffset: data.hoursOffset || 0, noIntervalLimit: data.noIntervalLimit === true,
+  // Number: у старих картках знижка й ціна могли зберегтись текстом
+  return { ...data.profile, isVip: data.isVip || false, discount: Number(data.discount) || 0, customPrice: Number(data.customPrice) || null, hoursOffset: data.hoursOffset || 0, noIntervalLimit: data.noIntervalLimit === true,
     maneuverCounts: data.maneuverCounts || {}, maneuverSuccessCounts: data.maneuverSuccessCounts || {}, badges: data.badges || {} }
 }
 
@@ -85,8 +88,9 @@ export async function getSlotsForDate(date) {
   return maskSlots(snap.exists() ? snap.val() : {})
 }
 
-function classifyDay(slotsObj, isVip = true) {
+function classifyDay(slotsObj, date, { isVip = true, isPrivate = true, cutoffHours = 0 } = {}) {
   if (!slotsObj) return null
+  const now = Date.now(), dayMs = kyivMs(date), startMs = key => dayMs + Number(key.slice(4, 6)) * 3600000 + Number(key.slice(6, 8)) * 60000
   // Рахуємо всі реальні слоти — і :00 (годинні від адміна), і :30
   // (напр. слот, що звільнився після скасування запису на пів години).
   // Раніше :30 ігнорувались повністю — і день із вільними :30-слотами
@@ -95,10 +99,12 @@ function classifyDay(slotsObj, isVip = true) {
     // personal — час зайнятий особистою подією адміна, а не уроком; такий
     // слот не має рахуватись і "підсвічувати" день учню як зайнятий.
     if (!s || s.adminBlocked || s.personal) return false
-    return /^slot\d{4}$/.test(key)
+    return /^slot\d{4}$/.test(key) && startMs(key) > now // години, що минули, день не підсвічують
   })
   if (slots.length === 0) return null
-  const free  = slots.filter(([, s]) => s.available !== false && (isVip || !s.vipOnly)).length
+  // Вільне — лише те, на що цей учень справді може записатись
+  const free  = slots.filter(([key, s]) => s.available !== false && (isVip || !s.vipOnly) && (isPrivate || !s.privateOnly)
+    && startMs(key) >= now + cutoffHours * 3600000).length
   const taken = slots.filter(([, s]) => s.available === false).length
   // Колір за станом зайнятості: якщо жодного зайнятого слота — день повністю
   // вільний (зелений), навіть якщо це лише один слот. Жовтий — коли частина
@@ -108,19 +114,19 @@ function classifyDay(slotsObj, isVip = true) {
   return 'partial'
 }
 
-// isVip=false — дні, де вільні лише VIP-місця, не показуємо як вільні
-export function subscribeMonthAvailability(year, month, callback, isVip = true) {
+// who = { isVip, isPrivate, cutoffHours } — дні, де вільні лише недоступні цьому учню місця, не показуємо як вільні
+export function subscribeMonthAvailability(year, month, callback, who = {}) {
   const prefix = `${year}-${String(month + 1).padStart(2, '0')}-`
   const r = ref(db, 'timeslots')
   const handler = onValue(r, snap => {
     const all = snap.val() || {}
     const result = {}
     Object.entries(all).forEach(([date, slotsObj]) => {
-      if (date.startsWith(prefix)) result[date] = classifyDay(maskSlots(slotsObj), isVip)
+      if (date.startsWith(prefix)) result[date] = classifyDay(maskSlots(slotsObj), date, who)
     })
     callback(result)
   })
-  return () => off(r, 'value', handler)
+  return () => handler()
 }
 
 // Найближчі вільні слоти (для тизера на лендингу) — одноразова вибірка
@@ -166,7 +172,7 @@ export function subscribeSlotsForDate(date, callback) {
     if (ends.length) timer = setTimeout(() => emit(raw), Math.min(Math.min(...ends) - now + 500, 864e5))
   }
   const handler = onValue(r, snap => emit(snap.exists() ? snap.val() : {}))
-  return () => { clearTimeout(timer); off(r, 'value', handler) }
+  return () => { clearTimeout(timer); handler() }
 }
 
 // в”Ђв”Ђв”Ђ BOOKINGS в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
@@ -204,10 +210,10 @@ export function subscribeMyBookings(uid, phone, callback) {
       list2 = snap.exists() ? Object.entries(snap.val()).map(([id, b]) => ({ id, ...b })) : []
       merge()
     }, () => {}) // правила БД: читати можна лише bookings_by_phone власного номера — без помилки в консоль
-    return () => { off(r1, 'value', h1); off(r2, 'value', h2) }
+    return () => { h1(); h2() }
   }
 
-  return () => off(r1, 'value', h1)
+  return () => h1()
 }
 
 export async function createBooking(uid, booking) {
@@ -231,6 +237,11 @@ export async function confirmAttendance(uid, bookingId) {
 
 export async function saveStudentNote(uid, bookingId, note) {
   await update(ref(db, `bookings/${uid}/${bookingId}`), { studentNote: note || null })
+}
+
+// Свіжий стан запису з бази (перед перенесенням: інструктор міг його вже скасувати чи посунути)
+export async function getBooking(uid, bookingId) {
+  return (await get(ref(db, `bookings/${uid}/${bookingId}`))).val()
 }
 
 export function cancelBooking(uid, bookingId, opts = {}) {
@@ -308,6 +319,7 @@ export async function claimReservedSlot(date, time, uid) {
   updates[`timeslots/${date}/${slotId}/offeredTo/${uid}`] = null
   updates[`timeslots/${date}/${slotId}/reservedFor`] = null
   updates[`timeslots/${date}/${slotId}/reservedUntil`] = null
+  updates[`users/${uid}/queueOffers/${slotKey}`] = null // інакше банер «Підтвердити» лишався і створював другий урок
   await update(ref(db, '/'), updates)
 }
 
@@ -324,14 +336,14 @@ export async function leaveQueue(uid, date, time) {
 export function subscribeQueueCounts(date, callback) {
   const r = ref(db, `queue_counts/${date}`)
   const handler = onValue(r, snap => callback(snap.val() || {}), () => callback({}))
-  return () => off(r, 'value', handler)
+  return () => handler()
 }
 
 // Власний запис учня в черзі на конкретний слот (читати дозволено лише свій uid).
 export function subscribeMyQueueEntry(uid, date, time, callback) {
   const r = ref(db, `queue/${date}_${time}/entries/${uid}`)
   const handler = onValue(r, snap => callback(snap.val() || null), () => callback(null))
-  return () => off(r, 'value', handler)
+  return () => handler()
 }
 
 // в”Ђв”Ђв”Ђ HELPERS в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
@@ -369,7 +381,7 @@ export function subscribeApprovedReviews(callback) {
     list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
     callback(list)
   })
-  return () => off(r, 'value', handler)
+  return () => handler()
 }
 
 // Урок вважається таким, що відбувся, лише після його фактичного закінчення
@@ -377,10 +389,9 @@ export function subscribeApprovedReviews(callback) {
 // запланований на сьогодні пізніше, зараховувався б у "завершені" години
 // відразу після півночі.
 export function isBookingPast(b) {
-  const [y, m, d] = b.date.split('-').map(Number)
   const [hh, mm] = (b.time || '00:00').split(':').map(Number)
   const durationHours = b.durationHours || (b.durMin ? b.durMin / 60 : 1)
-  const endMs = new Date(y, m - 1, d, hh, mm).getTime() + durationHours * 3600000
+  const endMs = kyivMs(b.date, hh, mm) + durationHours * 3600000
   return endMs < Date.now()
 }
 
@@ -476,7 +487,7 @@ export async function clearViewingSlot(date, time, uid) {
 export function subscribeQueueOffers(uid, callback) {
   const r = ref(db, `users/${uid}/queueOffers`)
   const handler = onValue(r, snap => callback(snap.val() || {}))
-  return () => off(r, 'value', handler)
+  return () => handler()
 }
 
 export async function clearQueueOffer(uid, slotKey) {
@@ -492,6 +503,15 @@ export async function claimQueueOffer(uid, slotKey, offer, profile) {
   // вибір учня при вступі в чергу (інакше 2-годинний урок звільниться, а
   // забронюється лише 1 год).
   const durationHours = offer.durationHours || entry.durationHours || 1
+  // Пропозицію вже використано (запис із розкладу або з іншої вкладки) — другого уроку не створюємо
+  const mine = (await get(ref(db, `bookings/${uid}`))).val() || {}
+  const toMin = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + (m || 0) }
+  const from = toMin(offer.time), to = from + durationHours * 60
+  if (entry.status === 'booked' || Object.values(mine).some(b => b?.date === offer.date && b.status !== 'cancelled'
+    && toMin(b.time) < to && toMin(b.time) + (b.durationHours || 1) * 60 > from)) {
+    await clearQueueOffer(uid, slotKey).catch(() => {})
+    throw new Error('ви вже записані на цей час')
+  }
   // Спершу займаємо час (правила БД не дають зайняти чужий) і лише потім створюємо запис:
   // запрошених може бути кілька, місце отримує перший.
   try {
@@ -558,13 +578,13 @@ export function subscribeUserQueue(uid, callback) {
         entryData[slotKey] = { slotKey, date, time, ...entry }
         emit()
       })
-      entryUnsubs[slotKey] = () => off(entryRef, 'value', entryHandler)
+      entryUnsubs[slotKey] = () => entryHandler()
     })
     emit()
   })
 
   return () => {
-    off(indexRef, 'value', indexHandler)
+    indexHandler()
     Object.values(entryUnsubs).forEach(unsub => unsub())
   }
 }
@@ -613,7 +633,7 @@ export function subscribeStudentChat(uid, callback) {
   }
   const handler = onValue(r, snap => { data = snap.val() || {}; emit() })
   const hc = onValue(rc, snap => { clearedAt = Number(snap.val()) || 0; emit() }, () => {})
-  return () => { off(r, 'value', handler); off(rc, 'value', hc) }
+  return () => { handler(); hc() }
 }
 
 export async function sendStudentMessage(uid, text) {
@@ -642,7 +662,7 @@ export async function clearStudentChat(uid) {
 export function subscribeDirectUnread(uid, callback) {
   const r = ref(db, `chatMeta/${uid}/unreadForStudent`)
   const handler = onValue(r, snap => callback(snap.val() || 0))
-  return () => off(r, 'value', handler)
+  return () => handler()
 }
 
 // ─── GENERAL CHAT ─────────────────────────────────────────────────
@@ -656,7 +676,7 @@ export function subscribeGeneralChat(callback) {
       .sort((a, b) => (a.ts || 0) - (b.ts || 0))
     callback(msgs)
   })
-  return () => off(r, 'value', handler)
+  return () => handler()
 }
 
 export async function sendGeneralMessage(uid, name, text) {
@@ -682,7 +702,7 @@ export function subscribeNotifications(uid, callback) {
       .sort((a, b) => (b.ts || 0) - (a.ts || 0))
     callback(items)
   })
-  return () => off(r, 'value', handler)
+  return () => handler()
 }
 
 export function clearNotification(uid, notifId) {

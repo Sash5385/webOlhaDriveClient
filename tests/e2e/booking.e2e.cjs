@@ -288,6 +288,53 @@ const scenarios = {
     check((await L.read(`timeslots/${day}/slot1400`)).bookedBy === L.UID, 'слот 14:00 зайнято цим учнем')
     await p.close()
   },
+  async 'запрошення з черги: запис із розкладу — на весь час і лише один'(browser) {
+    const day = await L.seed(); const errs = []; const key = `${day}_14:00`; const until = Date.now() + 18e5
+    await L.put(`queue/${key}/entries/${L.UID}`, { uid: L.UID, name: 'Тест Учень', phone: '+380501112233', studentType: 'private', durationHours: 1, status: 'offered', addedAt: 1 })
+    const offer = { date: day, time: '14:00', until, slotKey: key, durationHours: 2 }
+    await L.put(`users/${L.UID}/queueOffers/${key}`, offer)
+    await L.put(`timeslots/${day}/slot1400`, { time: '14:00', available: true, offeredTo: { [L.UID]: { until } }, hold: { until, slot: 'slot1400' } })
+    await L.put(`timeslots/${day}/slot1500`, { time: '15:00', available: true, hold: { until, slot: 'slot1400' } })
+    const p = await newPage(browser, errs); await login(p)
+    await pickDay(p, `day-${day}`)
+    await p.getByTestId('slot-14:00').click()
+    await p.getByTestId('book-confirm').click()
+    await p.waitForSelector('[data-testid=success-close]', { timeout: 10000 })
+    const list = Object.values((await L.read(`bookings/${L.UID}`)) || {})
+    check(list.length === 1 && list[0].durationHours === 2 && list[0].price === 1200, `запис на 2 год за 1200 (є: ${list[0]?.durationHours} год, ${list[0]?.price})`)
+    check(!(await L.waitDb(`users/${L.UID}/queueOffers/${key}`, v => v === null)), 'пропозицію прибрано')
+    await p.getByTestId('success-close').click()
+    check(await p.getByTestId('offer-14:00').count() === 0, 'банера «Підтвердити» більше немає')
+    await L.put(`users/${L.UID}/queueOffers/${key}`, offer) // застаріла пропозиція (напр. друга вкладка)
+    await p.getByTestId('offer-14:00').click(); await p.getByTestId('offer-claim').click()
+    await p.getByText('ви вже записані на цей час').waitFor({ timeout: 8000 })
+    check(Object.keys(await L.read(`bookings/${L.UID}`)).length === 1, 'другого уроку на той самий час не створено')
+    await p.close()
+  },
+
+  async 'розклад: ціна зі знижкою, повторний тап по даті, місце звільнилось, чужий день не підмішується'(browser) {
+    const day = await L.seed(); const d2 = L.dayPlus(3); await L.seedTakenByOther(day, '14:00'); const errs = []
+    await L.put(`users/${L.UID}/discount`, '100') // у старих картках знижка могла зберегтись текстом
+    await L.put(`queue/${day}_14:00/entries/${L.UID}`, { uid: L.UID, name: 'Тест Учень', phone: '+380501112233', studentType: 'private', durationHours: 1, status: 'waiting', addedAt: 1 })
+    await L.put(`timeslots/${d2}`, { slot1430: { time: '14:30', available: true } })
+    const p = await newPage(browser, errs); await login(p)
+    await pickDay(p, `day-${day}`)
+    check(/500/.test(await p.getByTestId('slot-10:00').innerText()), 'на плитці ціна зі знижкою (500)')
+    await p.getByTestId(`day-${day}`).click()
+    check(await p.getByTestId('slot-10:00').isVisible(), 'повторний тап по даті не ховає час')
+    await p.getByTestId('slot-14:00').getByText('ти 1-й').waitFor({ timeout: 8000 })
+    await L.put(`timeslots/${day}/slot1400`, { time: '14:00', available: true })
+    await p.getByTestId('slot-14:00').getByText('60 хв').waitFor({ timeout: 8000 })
+    await p.getByTestId('slot-14:00').click()
+    check(await p.getByTestId('book-confirm').isVisible(), 'місце звільнилось — його можна обрати без перезавантаження')
+    await pickDay(p, `day-${d2}`)
+    await p.getByTestId('slot-14:30').waitFor({ timeout: 8000 })
+    await L.seedTakenByOther(day, '16:00') // зміна в попередньому дні
+    await settle(p)
+    check(await p.getByTestId('slot-14:30').count() === 1 && await p.locator('.slot:not(.taken)').count() === 1, 'зміна в іншому дні не підміняє час обраного')
+    await noErrors(errs, p); await p.close()
+  },
+
   async 'мінімальний інтервал між записами'(browser) {
     const day = await L.seed(); await L.seedBooking(day, '10:00'); await L.put('admin_settings/minBookingIntervalDays', 1); const errs = []
     const p = await newPage(browser, errs)

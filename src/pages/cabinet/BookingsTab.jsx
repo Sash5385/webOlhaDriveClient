@@ -1,29 +1,20 @@
 import { RAD } from "../../radius.js";
 import { tooCloseToBookings, intervalMessage } from "../../utils/bookingInterval.js";
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useToast } from '../../hooks/useToast'
 import { useBackClose } from '../../hooks/useBackButton'
-import { waitConnected, NO_CONNECTION, confirmAttendance, cancelBooking, createBooking, markSlotsUnavailable, releaseSlotRange, claimSlot, unclaimSlot, saveStudentNote, subscribeSlotsForDate, getAdminSettings, getAdminServices, subscribeMonthAvailability, sendStudentMessage } from '../../firebase/db'
+import { waitConnected, NO_CONNECTION, confirmAttendance, cancelBooking, getBooking, createBooking, markSlotsUnavailable, releaseSlotRange, claimSlot, unclaimSlot, saveStudentNote, subscribeSlotsForDate, getAdminSettings, getAdminServices, subscribeMonthAvailability, sendStudentMessage } from '../../firebase/db'
 import { parseYMD, getMonthShort, getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, formatDateLabel , kyivMs } from '../../utils/date'
-import { fixedTotal, ownDurMin } from '../../utils/slotPrice'
-import { isBlockedByLunchOn } from '../../utils/lunch'
+import { fixedTotal, ownDurMin, hourlyPrice } from '../../utils/slotPrice'
+import { stickyCheck, timeToMin } from '../../utils/sticky'
+import { isBlockedByLunchOn, lunchForDate } from '../../utils/lunch'
 import { googleCalendarLink, downloadICS, onGoogleCalendarClick } from '../../utils/calendar'
 import { useWeekWeather } from '../../utils/weather'
 import { WeatherIcon } from '../../utils/weatherIcon'
 import './BookingsTab.css'
 import './BookTab.css'
 import { dbFail } from '../../errorReporter'
-
-// Ціна послуги на дату уроку: якщо задано nextPrice/nextPriceFrom і дата
-// уроку вже досягла nextPriceFrom — використовуємо нову ціну (див. BookTab.jsx).
-function effectivePrice(svc, dateStr) {
-  if (!svc) return 0
-  if (svc.nextPrice != null && svc.nextPriceFrom && dateStr && dateStr >= svc.nextPriceFrom) {
-    return svc.nextPrice
-  }
-  return svc.price || 0
-}
 
 function hoursUntilLesson(booking) {
   if (!booking?.date || !booking?.time) return Infinity
@@ -52,6 +43,8 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
   const [services, setServices] = useState([])
 
   const durationHours = booking.durationHours || 1
+  // Урок, який записав інструктор, без збереженої ціни — знижка з картки учня (як functions/pricing.js)
+  const discountHour = Number(booking.discountAmt) || (booking.createdBy === 'admin' && booking.price == null ? Math.max(0, profile?.discount || 0) : 0)
 
   useEffect(() => {
     getAdminSettings().then(s => setAdminSettings(s)).catch(dbFail('bookings:settings'))
@@ -60,9 +53,10 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
 
   useEffect(() => {
     setMonthAvail({})
-    const unsub = subscribeMonthAvailability(viewMonth.getFullYear(), viewMonth.getMonth(), avail => setMonthAvail(avail), profile?.isVip === true)
+    const unsub = subscribeMonthAvailability(viewMonth.getFullYear(), viewMonth.getMonth(), avail => setMonthAvail(avail),
+      { isVip: profile?.isVip === true, isPrivate: profile?.studentType === 'private', cutoffHours: Number(adminSettings.bookCutoffHours) || 0 })
     return unsub
-  }, [viewMonth, profile?.isVip])
+  }, [viewMonth, profile?.isVip, profile?.studentType, adminSettings.bookCutoffHours])
 
   useEffect(() => {
     if (!selectedDate) { setSlots({}); setSelectedTime(null); return }
@@ -104,7 +98,7 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
     return Date.now() + hrs * 60 * 60 * 1000 > slotDt.getTime()
   }
 
-  const slotsList = useMemo(() => Object.values(slots)
+  const slotsList = useMemo(() => { const sticky = stickyCheck(slots, adminSettings, lunchForDate(adminSettings, selectedDate ? formatDateYMD(selectedDate) : null)); return Object.values(slots)
     // Реальні слоти, зокрема :30; у зайнятих — лише початок запису, як на вкладці «Запис»
     .filter(s => s.time && (s.available !== false || s.bookingStart !== false))
     .filter(s => !s.vipOnly || isVipStudent)
@@ -117,6 +111,8 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
       cutoffBlocked: s.available !== false && isCutoffBlocked(s.time),
     }))
     .filter(s => !s.lunchBlocked && !s.cutoffBlocked)
+    // «Липкий час» — як у записі; довший за урок слот із фіксованою ціною не пропонуємо: вона за весь слот
+    .filter(s => { const at = timeToMin(s.time), own = ownDurMin(slots, at); return s.available === false || (sticky(at, durationHours * 60) && !(s.fixedPrice && own > durationHours * 60)) }) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   , [slots, adminSettings, durationHours, isVipStudent, profile?.studentType, selectedDate])
 
@@ -141,7 +137,7 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
     const customPrice = profile?.customPrice > 0 ? Number(profile.customPrice) : null
     const svc = services.find(s => s.id === booking.serviceId)
     const hourPrice = sur => customPrice != null ? customPrice + sur
-      : svc ? Math.max(0, effectivePrice(svc, newDate) + sur - (booking.discountAmt || 0))
+      : svc ? Math.max(0, hourlyPrice(svc, newDate) + sur - discountHour)
         : ((booking.price || 0) - (booking.surcharge || 0)) / durationHours + sur
     const manualPrice = fixedTotal(slots, newStartMin, durationHours, hourPrice) || booking.manualPrice || null
     if (manualPrice != null) return { newPrice: manualPrice, newSurcharge: 0, manualPrice, vipBlocked }
@@ -150,12 +146,12 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
     // Ціна: якщо є послуга — перераховуємо за її ціною на НОВУ дату (враховує
     // заплановану зміну ціни, напр. з 1 серпня); інакше — стара ціна + різниця надбавки.
     // Знижка діє на годину — при 2-годинному записі подвоюється тощо.
-    const discountAmt = (booking.discountAmt || 0) * durationHours
+    const discountAmt = discountHour * durationHours
     const oldSurcharge = booking.surcharge || 0
     let newPrice = booking.price
     if (svc) {
       // тариф — за годину, тож множимо на тривалість (раніше 2-годинний запис після перенесення коштував як 1 год)
-      newPrice = Math.max(0, Math.round(effectivePrice(svc, newDate) * durationHours) + newSurcharge - discountAmt)
+      newPrice = Math.max(0, Math.round(hourlyPrice(svc, newDate) * durationHours) + newSurcharge - discountAmt)
     } else if (booking.price != null) {
       // Фіксована знижка вже врахована в booking.price раніше — тут лише
       // додаємо/віднімаємо різницю надбавки, без повторного застосування знижки.
@@ -196,6 +192,14 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
         return
       }
 
+      // Поки вікно було відкрите, інструктор міг скасувати або посунути цей урок
+      const live = await getBooking(user.uid, booking.id)
+      if (!live || live.status === 'cancelled' || live.date !== booking.date || live.time !== booking.time) {
+        showModalToast('Цей урок щойно змінив інструктор. Закрийте вікно і перевірте записи.')
+        setSaving(false)
+        return
+      }
+
       // 1. Атомарно займаємо новий слот ДО скасування старого
       const claimed = await claimSlot(newDate, selectedTime)
       if (!claimed) {
@@ -226,7 +230,7 @@ function RescheduleModal({ booking, user, profile, otherBookings, onClose, onDon
           price: newPrice,
           manualPrice: manualPrice ?? undefined,
           surcharge: newSurcharge || undefined,
-          discountAmt: (manualPrice != null || noDiscount) ? undefined : (booking.discountAmt || undefined),
+          discountAmt: (manualPrice != null || noDiscount) ? undefined : (discountHour || undefined),
           durationHours,
           studentName: booking.studentName,
           phone: booking.phone,
@@ -396,7 +400,12 @@ function snoozeGoogleReview(uid) { setGoogleReviewState(uid, { snoozeUntil: Date
 
 // ─── MAIN ────────────────────────────────────────────────────────
 export default function BookingsTab({ user, profile, bookingsData }) {
-  const { upcoming, completed, cancelledSoon, loading } = bookingsData
+  const { upcoming: upcomingRaw, completed: completedRaw, cancelledSoon: cancelledSoonRaw, loading } = bookingsData
+  // Урок, який записав інструктор, може не мати назви послуги — беремо її зі списку послуг за serviceId
+  const [services, setServices] = useState([])
+  useEffect(() => { getAdminServices().then(setServices).catch(dbFail('bookings:services2')) }, [])
+  const named = list => (list || []).map(b => (b.serviceName ? b : { ...b, serviceName: services.find(s => s.id === b.serviceId)?.name || 'Урок' }))
+  const upcoming = named(upcomingRaw), completed = named(completedRaw), cancelledSoon = named(cancelledSoonRaw)
   const [rescheduleBooking, setRescheduleBooking] = useState(null)
   const [cancelConfirmId, setCancelConfirmId] = useState(null)
   const [toast, setToast] = useState(null)
@@ -408,13 +417,16 @@ export default function BookingsTab({ user, profile, bookingsData }) {
   const [lateSending, setLateSending] = useState(false)
   const [gReviewHidden, setGReviewHidden] = useState(() => googleReviewHidden(user?.uid))
   const weather = useWeekWeather()
+  const scrolledTo = useRef(null)
 
   // Перехід із push-нагадування (?confirm=<id>) — прокрутити до запису з кнопкою «Підтверджую»
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('confirm')
     if (!id || !upcoming.some(b => b.id === id)) return
     const el = document.getElementById(`bk-${id}`)
-    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    if (!el || scrolledTo.current === id) return
+    scrolledTo.current = id // лише один раз: список оновлюється часто, сторінка не має стрибати
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [upcoming])
 
   const doConfirm = async (b) => {
@@ -452,9 +464,11 @@ export default function BookingsTab({ user, profile, bookingsData }) {
   const lessonsDone = completed.filter(b => b.status === 'confirmed').length
   const showGoogleReview = !!googleReviewUrl && !gReviewHidden && lessonsDone >= googleReviewAfter
 
+  const toastTimer = useRef(null)
   const showToast = (msg, type = 'success') => {
     setToast({ msg, type })
-    setTimeout(() => setToast(null), 3200)
+    clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToast(null), 3200)
   }
 
   const handleCancel = async (booking) => {
@@ -471,7 +485,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
       return
     }
     setCancelConfirmId(null)
-    if (!(await waitConnected())) { showToast(NO_CONNECTION); return }
+    if (!(await waitConnected())) { showToast(NO_CONNECTION, 'error'); return }
     try {
       await cancelBooking(user.uid, booking.id)
       showToast(`Урок ${booking.date} о ${booking.time} скасовано`)

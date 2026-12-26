@@ -1,9 +1,10 @@
 import { RAD } from "../../radius.js";
 import { tooCloseToBookings, intervalMessage } from "../../utils/bookingInterval.js";
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { subscribeSlotsForDate, createBooking, joinQueue, leaveQueue, subscribeQueueCounts, subscribeMyQueueEntry, getAdminSettings, getAdminServices, markSlotsUnavailable, releaseSlotRange, claimSlot, unclaimSlot, claimReservedSlot, setViewingSlot, clearViewingSlot, subscribeMonthAvailability, waitConnected, NO_CONNECTION } from '../../firebase/db'
+import { subscribeSlotsForDate, createBooking, joinQueue, leaveQueue, subscribeQueueCounts, subscribeMyQueueEntry, subscribeQueueOffers, getAdminSettings, getAdminServices, markSlotsUnavailable, releaseSlotRange, claimSlot, unclaimSlot, claimReservedSlot, setViewingSlot, clearViewingSlot, subscribeMonthAvailability, waitConnected, NO_CONNECTION } from '../../firebase/db'
 import { getMonthGrid, getMonthName, formatDateYMD, isPast, isSameDay, parseYMD , kyivMs } from '../../utils/date'
-import { ownDurMin, fixedTotal } from '../../utils/slotPrice'
+import { ownDurMin, effectivePrice, lessonQuote } from '../../utils/slotPrice'
+import { stickyCheck } from '../../utils/sticky'
 import { lunchForDate, isBlockedByLunchOn } from '../../utils/lunch'
 import { getInitials, pluralize } from '../../utils/format'
 import { useToast } from '../../hooks/useToast'
@@ -25,22 +26,6 @@ const FALLBACK_SERVICES = [
 // тривалість вже показана окремим підписом нижче.
 function stripDurationSuffix(name) {
   return (name || '').replace(/\s+\d+(?:[.,]\d+)?\s*год\S*\.?\s*$/iu, '').trim() || name
-}
-
-// Ціна послуги на дату уроку: якщо задано nextPrice/nextPriceFrom і дата
-// уроку вже досягла nextPriceFrom — використовуємо нову ціну (див. налаштування послуг в адмінці).
-function effectivePrice(svc, dateStr) {
-  if (!svc) return 0
-  if (svc.nextPrice != null && svc.nextPriceFrom && dateStr && dateStr >= svc.nextPriceFrom) {
-    return svc.nextPrice
-  }
-  return svc.price || 0
-}
-
-// Ціна за конкретний слот = базова погодинна ставка (ціна 1-годинної послуги
-// цього типу в адмінці) × тривалість слота + надбавка.
-function slotPrice(baseService, dateStr, durationHours, surcharge = 0) {
-  return Math.round(effectivePrice(baseService, dateStr) * durationHours) + surcharge
 }
 
 function formatDur(durMin) {
@@ -101,6 +86,13 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
   // слоти (напр. 8:00 і 9:00), вони об'єднуються в один запис на 2 години.
   const [selectedTime2, setSelectedTime2] = useState(null)
   const [loading, setLoading] = useState(() => !!notifParams?.date)
+  const [offers, setOffers] = useState({}) // запрошення з черги: `дата_час` → { durationHours, until }
+  useEffect(() => (user?.uid ? subscribeQueueOffers(user.uid, setOffers) : undefined), [user?.uid])
+  // Тривалість запису з цього часу (год): запрошення — на весь звільнений час, інакше власна тривалість слота
+  const slotHours = time => (slots[`slot${time.replace(':', '')}`]?.offeredTo?.[user?.uid]
+    && Number(offers[`${selectedDate ? formatDateYMD(selectedDate) : ''}_${time}`]?.durationHours)) || ownDurMin(slots, timeToMin(time)) / 60
+  const quoteFor = (startMin, hours) => lessonQuote({ slots, startMin, hours, service: baseService,
+    dateStr: selectedDate ? formatDateYMD(selectedDate) : '', discount: discountAmt, customPrice: customPriceAmt })
   const initialDateSet = useRef(true)
   useEffect(() => {
     if (initialDateSet.current) { initialDateSet.current = false; return }
@@ -255,10 +247,10 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
       viewMonth.getFullYear(),
       viewMonth.getMonth(),
       avail => setMonthAvail(avail),
-      isVipStudent
+      { isVip: isVipStudent, isPrivate: isPrivateStudent, cutoffHours: Number(adminSettings.bookCutoffHours) || 0 }
     )
     return unsub
-  }, [viewMonth, isVipStudent])
+  }, [viewMonth, isVipStudent, isPrivateStudent, adminSettings.bookCutoffHours])
 
   const days = useMemo(() => getMonthGrid(viewMonth.getFullYear(), viewMonth.getMonth()), [viewMonth])
 
@@ -312,7 +304,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
     const startTime = selectedTime2 && timeToMin(selectedTime2) < timeToMin(selectedTime) ? selectedTime2 : selectedTime
     const secondTime = selectedTime2 ? (startTime === selectedTime ? selectedTime2 : selectedTime) : null
     const currentSlot = slots[`slot${startTime.replace(':', '')}`]
-    const durationHours = secondTime ? 2 : ownDurMin(slots, timeToMin(startTime)) / 60
+    const durationHours = secondTime ? 2 : slotHours(startTime)
     if (!canPick(startTime) || (secondTime && !canPick(secondTime))) {
       showToast('Цей час уже недоступний. Оберіть інший.')
       return
@@ -340,12 +332,9 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
       const dateStr = formatDateYMD(selectedDate)
       const [bh, bm] = startTime.split(':').map(Number)
       const bookStartMin = bh * 60 + bm
-      let surcharge = 0
-      const fixedPrice = fixedTotal(slots, bookStartMin, durationHours, sur => customPriceAmt != null
-        ? customPriceAmt + sur : Math.max(0, effectivePrice(baseService, dateStr) + sur - Math.max(0, discountAmt || 0)))
+      const { surcharge, fixedPrice, totalPrice } = quoteFor(bookStartMin, durationHours)
       for (let slotMin = bookStartMin; slotMin < bookStartMin + durationHours * 60; slotMin += 60) {
         const key = `slot${String(Math.floor(slotMin/60)).padStart(2,'0')}${String(slotMin%60).padStart(2,'0')}`
-        surcharge += slots[key]?.surcharge || 0
         // Фінальна перевірка: заборонити якщо будь-який покритий слот є VIP (для звичайних учнів)
         if (slotMin > bookStartMin && !isVipStudent && slots[key]?.vipOnly) {
           showToast('Неможливо записатись: наступна година є VIP-слотом')
@@ -353,14 +342,6 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
           return
         }
       }
-      // Фіксована ціна слота повністю замінює тарифну ціну (без надбавки й знижки).
-      const totalPrice = fixedPrice != null
-        ? fixedPrice
-        : customPriceAmt != null
-          ? Math.round(customPriceAmt * durationHours) + surcharge
-          : applyDiscount(slotPrice(baseService, dateStr, durationHours, surcharge), durationHours)
-      // Атомарно займаємо слот(и) ДО створення запису (анти-подвійне-бронювання).
-      // Якщо слот зарезервований саме для мене (черга) — пропускаємо claim.
       const isOfferedToMe = !!currentSlot?.offeredTo?.[user?.uid]
       let claimedStart = false
       let claimedSecond = false
@@ -453,7 +434,14 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
       showToast('Ви вже записані на цей час')
       return
     }
+    // Черга записує автоматично — те саме обмеження частоти, що й для звичайного запису
+    if (!profile?.noIntervalLimit && tooCloseToBookings(dateStr, [...(bookingsData.upcoming || []), ...(bookingsData.completed || [])], adminSettings.minBookingIntervalDays)) {
+      setDialogSlot(null)
+      showToast(intervalMessage(adminSettings.minBookingIntervalDays))
+      return
+    }
     setSubmitting(true)
+    if (!(await waitConnected())) { setSubmitting(false); showToast(NO_CONNECTION); return }
     try {
       await joinQueue(user.uid, dateStr, dialogSlot.time, effectiveType, durationHours, profile?.name || '', profile?.phone || user?.phoneNumber || '')
       setDialogSlot(null)
@@ -515,41 +503,8 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
       }
     }
 
-    // Sticky slots: show only free slots adjacent to existing bookings on this day.
-    // Тривалість слота тепер своя в кожного (durMin), тому перевіряємо
-    // сусідство індивідуально для кожного слота, а не через єдиний зсув наперед.
-    // Керується налаштуванням адміна (settings.stickyTimeEnabled) — за
-    // замовчуванням вимкнено, показуються всі вільні слоти.
-    const stickyEnabled = !!adminSettings.stickyTimeEnabled
-    const stickyMode = adminSettings.stickyTime || 'both'
-    // Сусідство для sticky перевірялось лише по bookingsData.upcoming — а це
-    // ЛИШЕ власні записи поточного учня (useBookings(uid) читає bookings/{uid}).
-    // Запис ІНШОГО учня о 9:00 цей масив не бачить взагалі, тож вільний слот
-    // 8:00 вважався "самотнім" і ховався, навіть коли о 9:00 реально є чужий
-    // запис впритул. Джерело істини — сам `slots` (адмін позначає зайняті
-    // слоти available:false для будь-кого, хто забронював).
-    const takenIntervals = Object.values(slots)
-      .filter(s => s.available === false && s.time)
-      .map(s => {
-        const [h, m] = s.time.split(':').map(Number)
-        const start = h * 60 + m
-        return { start, end: start + (s.durMin || 60) }
-      })
-    // Перший слот дня не може мати "сусіда перед собою" — на цю умову
-    // sticky-перевірки принципово ніколи не спрацює (немає слота, який би
-    // закінчувався саме тоді, коли починається день). Без цього виключення
-    // найперший вільний слот дня ставав практично непомітним учню щоразу,
-    // коли того дня вже є хоч один запис, який не починається одразу
-    // впритул за ним.
-    const dayStartTimes = Object.values(slots)
-      .map(s => { const [h, m] = (s.time || '0:0').split(':').map(Number); return h * 60 + m })
-    const dayStartMin = dayStartTimes.length ? Math.min(...dayStartTimes) : null
-    // Обід не є записом (bookings), тому не потрапляє в takenIntervals — перший
-    // слот після обіду і останній слот перед обідом теж не мають "сусіда" і
-    // ховалися б за тією ж логікою, що й перший слот дня. Звільняємо їх так само.
-    const { lunchEnabled: dayLunchEnabled, lunchStart: dayLunchStart, lunchEnd: dayLunchEnd } = getLunchForDate(selectedDate)
-    const lunchEndMin = dayLunchEnabled ? dayLunchEnd * 60 : null
-    const lunchStartMin = dayLunchEnabled ? dayLunchStart * 60 : null
+    // «Липкий час»: лише вільні слоти впритул до зайнятих (utils/sticky.js); джерело — самі слоти дня, а не записи учня
+    const sticky = stickyCheck(slots, adminSettings, getLunchForDate(selectedDate))
 
     return Object.values(slots)
       .filter(slot => !!(slot.time))
@@ -573,17 +528,11 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
         const slotStartMin = th * 60 + tm
         // Тривалість цього конкретного слота (адмін міг розтягнути його на
         // календарі) — вона ж і буде тривалістю запису, якщо учень його обере.
-        // Межа розтягнутого слота — початок наступного слота дня (як в адмінці): слот не «наїжджає» на
-        // наступний, навіть якщо в durMin лишилось більше.
-        const nextDocStart = Object.values(slots).filter(x => x.time).map(x => timeToMin(x.time)).filter(t => t > slotStartMin).sort((x, y) => x - y)[0]
-        const slotDurMin = (slot.durMin && nextDocStart != null) ? Math.min(slot.durMin, nextDocStart - slotStartMin) : (slot.durMin || 60)
+        // Запрошення з черги діє на час звільненого уроку. Та сама функція рахує тривалість самого запису.
+        const slotDurMin = slotHours(slot.time) * 60
         const isCustomDur = slotDurMin !== 60
         const durHoursForSlot = slotDurMin / 60
-        let totalSurcharge = 0
-        for (let coveredMin = slotStartMin; coveredMin < slotStartMin + slotDurMin; coveredMin += 60) {
-          const coveredKey = `slot${String(Math.floor(coveredMin/60)).padStart(2,'0')}${String(coveredMin%60).padStart(2,'0')}`
-          totalSurcharge += slots[coveredKey]?.surcharge || 0
-        }
+        const quote = quoteFor(slotStartMin, durHoursForSlot)
         const slotMin = slotStartMin
         const isExactlyMine = bookingsData.upcoming.some(b => {
           if (b.date !== dateStr || b.status === 'cancelled') return false
@@ -597,14 +546,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
           const bEnd = bStart + (b.durationHours || 1) * 60
           return slotMin >= bStart && slotMin < bEnd
         })
-        const isSticky = !stickyEnabled || takenIntervals.length === 0 || slot.available === false || slotStartMin === dayStartMin
-          || (stickyMode !== 'before' && slotStartMin === lunchEndMin)
-          || (stickyMode !== 'after'  && slotStartMin + slotDurMin === lunchStartMin)
-          ? true
-          : takenIntervals.some(iv =>
-              (stickyMode !== 'after'  && slotStartMin + slotDurMin === iv.start) ||
-              (stickyMode !== 'before' && slotStartMin === iv.end)
-            )
+        const isSticky = slot.available === false || sticky(slotStartMin, slotDurMin)
         return {
           ...slot,
           slotDurMin,
@@ -631,10 +573,9 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
           isExactlyMine,
           isPartOfMyBooking,
           vipBlocked,
-          totalSurcharge,
-          // Фіксована ціна слота повністю замінює тарифну — інакше кнопка й далі
-          // показує стару розрахункову ціну, хоча підсумок нижче вже фіксований.
-          totalPrice: slot.fixedPrice != null ? slot.fixedPrice : slotPrice(baseService, dateStr, durHoursForSlot, totalSurcharge),
+          totalSurcharge: quote.surcharge,
+          // Та сама ціна, що на кнопці й у записі: зі знижкою, індивідуальною або фіксованою ціною
+          totalPrice: quote.totalPrice,
         }
       })
       .filter(slot => !slot.lunchBlocked && !slot.overlapBlocked && !(slot.cutoffBlocked && slot.available !== false))
@@ -659,7 +600,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
         return slotDt > new Date()
       })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slots, adminSettings, profile?.isVip, selectedDate, baseService, bookingsData.upcoming])
+  }, [slots, adminSettings, profile?.isVip, profile?.discount, profile?.customPrice, selectedDate, baseService, bookingsData.upcoming, offers])
 
   // Приватні й автошкільні учні мають окремі, незалежно налаштовані
   // горизонти видимості календаря (Налаштування → Обмеження).
@@ -790,7 +731,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
                 key={i}
                 data-testid={`day-${formatDateYMD(d)}`}
                 className={`cal-day ${disabled ? 'disabled' : ''} ${isToday ? 'today' : ''} ${selected ? 'selected' : ''} ${dayClass}`}
-                onClick={() => { if (!disabled) { setLoading(true); setSelectedDate(d) } }}
+                onClick={() => { if (!disabled && !isSameDay(d, selectedDate)) { setLoading(true); setSelectedDate(d) } }}
                 disabled={disabled}
               >
                 {d.getDate()}
@@ -821,7 +762,7 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
                 {slotsList.map(slot => {
                   const q = queueMap[slot.time]
                   const isAvailable = slot.available !== false
-                  const isMyQueue = q?.mine
+                  const isMyQueue = q?.mine && !isAvailable // місце звільнилось — застарілий запис черги не блокує тап
                   const isSelected = selectedTime === slot.time || selectedTime2 === slot.time
                   const isLunch = slot.lunchBlocked
                   const isOverlap = slot.overlapBlocked
@@ -853,13 +794,13 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
                           <div style={{fontSize:8, opacity:0.5}}>обід</div>
                         ) : isVipLocked ? (
                           <div style={{fontSize:8, opacity:0.5}}>👑</div>
-                        ) : isTakenByOthers || isOverlap ? (
-                          <div style={{fontSize:8, opacity:0.7}}>зайнято</div>
                         ) : isMyQueue ? (
                           <div className="slot-queue">
                             <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
                             <span className="slot-queue-num">ти {q.position}-й</span>
                           </div>
+                        ) : isTakenByOthers || isOverlap ? (
+                          <div style={{fontSize:8, opacity:0.7}}>зайнято</div>
                         ) : q?.count > 0 ? (
                           <QueueIcons n={q.count} />
                         ) : (
@@ -912,23 +853,16 @@ export default function BookTab({ user, profile, bookingsData, notifParams }) {
       )}
 
       {/* CTA */}
+      {selectedTime && !baseService && services.length > 0 && (
+        <div style={{ marginTop: 12, fontSize: 13, color: 'var(--dim)', textAlign: 'center' }}>
+          Запис онлайн зараз недоступний. Напишіть інструктору в чат.
+        </div>
+      )}
       {selectedTime && baseService && (() => {
         const ctaStart = selectedTime2 && timeToMin(selectedTime2) < timeToMin(selectedTime) ? selectedTime2 : selectedTime
         const startMin = timeToMin(ctaStart)
-        const durationHours = selectedTime2 ? 2 : ownDurMin(slots, startMin) / 60
-        let surcharge = 0
-        for (let slotMin = startMin; slotMin < startMin + durationHours * 60; slotMin += 60) {
-          const key = `slot${String(Math.floor(slotMin/60)).padStart(2,'0')}${String(slotMin%60).padStart(2,'0')}`
-          surcharge += slots[key]?.surcharge || 0
-        }
-        const fixedPrice = fixedTotal(slots, startMin, durationHours, sur => customPriceAmt != null
-        ? customPriceAmt + sur : Math.max(0, effectivePrice(baseService, formatDateYMD(selectedDate)) + sur - Math.max(0, discountAmt || 0)))
-        const baseP = Math.round(effectivePrice(baseService, formatDateYMD(selectedDate)) * durationHours)
-        const totalPrice = fixedPrice != null
-          ? fixedPrice
-          : customPriceAmt != null
-            ? Math.round(customPriceAmt * durationHours) + surcharge
-            : applyDiscount(baseP + surcharge, durationHours)
+        const durationHours = selectedTime2 ? 2 : slotHours(ctaStart)
+        const { surcharge, fixedPrice, baseP, totalPrice } = quoteFor(startMin, durationHours)
         const dateLabel = formatDateYMD(selectedDate).slice(-5).split('-').reverse().join('.')
         const endMin = startMin + durationHours * 60
         const endLabel = `${String(Math.floor(endMin/60)).padStart(2,'0')}:${String(endMin%60).padStart(2,'0')}`

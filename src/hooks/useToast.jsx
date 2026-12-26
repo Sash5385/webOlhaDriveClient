@@ -1,12 +1,15 @@
 import { RAD } from "../radius.js";
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 
 export function useToast() {
   const [toast, setToast] = useState(null)
 
+  const timer = useRef(null) // новий тост не має гаснути за таймером попереднього
+
   const showToast = useCallback((msg, type = 'error') => {
     setToast({ msg, type })
-    setTimeout(() => setToast(null), 3200)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setToast(null), 3200)
   }, [])
 
   const ToastEl = toast ? (

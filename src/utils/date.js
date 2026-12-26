@@ -59,6 +59,9 @@ export function isSameDay(a, b) {
     && a.getDate() === b.getDate()
 }
 
+// Сьогоднішня дата за Києвом (РРРР-ММ-ДД) — незалежно від поясу телефона
+export const kyivToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+
 export function isPast(date) {
   const today = new Date()
   today.setHours(0,0,0,0)
