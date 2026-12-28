@@ -173,7 +173,7 @@ export default defineConfig({
           },
           {
             // Моделі й текстури тренажера (trainer/a/<хеш>): назва змінюється разом із вмістом — беремо з кешу
-            urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/trainer/a/'),
+            urlPattern: ({ url }) => url.origin === self.location.origin && (url.pathname.startsWith('/trainer/a/') || url.pathname.startsWith('/trainer/a2/')),
             handler: 'CacheFirst',
             options: {
               cacheName: 'trainer-assets',
