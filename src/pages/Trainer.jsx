@@ -27,6 +27,17 @@ export default function Trainer({ user }) {
 
   useEffect(() => registerBackHandler(goBack), [goBack])
 
+  // Android (встановлений застосунок): маніфест тримає портрет — на час тренажера дозволяємо поворот, після виходу повертаємо
+  useEffect(() => {
+    const o = window.screen?.orientation
+    if (!o?.lock) return
+    o.lock('any').catch(() => { /* браузер не дозволив — лишається як є */ })
+    return () => { o.lock('portrait').catch(() => { /* без блокування */ }) }
+  }, [])
+
+  // iPhone (застосунок з іконки): iOS не дає сторінці повернути екран — пропонуємо відкрити тренажер у Safari
+  const iosApp = typeof navigator !== 'undefined' && navigator.standalone === true
+
   useEffect(() => {
     const onMsg = (e) => {
       if (e.origin !== window.location.origin) return
@@ -69,6 +80,12 @@ export default function Trainer({ user }) {
           padding: '8px 14px', fontSize: 15, fontWeight: 600, cursor: 'pointer',
         }}>← Назад</button>
         <div style={{ fontSize: 15, fontWeight: 700 }}>3D-тренажер маршрутів</div>
+        {iosApp && (
+          <a href={new URL(TRAINER_URL, window.location.origin).href} target="_blank" rel="noopener noreferrer" style={{
+            marginLeft: 'auto', background: 'rgba(255,255,255,0.12)', color: '#fff', borderRadius: RAD.sm,
+            padding: '8px 12px', fontSize: 13, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap',
+          }}>🔄 Горизонтально — у Safari</a>
+        )}
       </div>
       <iframe
         ref={frameRef}
