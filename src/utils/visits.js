@@ -1,7 +1,7 @@
 // Облік відвідувань для адмінки («глазок» у Журналі): хто й коли заходив — учні й гості, хто грав у 3D-маршрути.
 // Без імен, IP і відбитків: випадковий id пристрою (localStorage) + тип пристрою. Учні привʼязуються до свого uid.
 // Читати visits може лише адмін (database.rules.json); старіші за 90 днів прибирає сервер.
-import { ref, set } from 'firebase/database'
+import { ref, update, serverTimestamp } from 'firebase/database'
 import { db } from '../firebase/config'
 
 const KEY = 'od_visit'
@@ -22,11 +22,16 @@ export function deviceLabel(ua = navigator.userAgent) {
   return [os, br, pwa ? 'застосунок' : ''].filter(Boolean).join(' · ')
 }
 
+// Боти й сервіси перевірки сайтів — не відвідувачі
+const isBot = () => /bot|crawl|spider|slurp|lighthouse|headlesschrome|facebookexternalhit|preview/i.test(navigator.userAgent || '')
+
 let lastWrite = 0
-function write(v) {
+// Час заходу — серверний (годинник телефону може бути збитий). tr пишемо лише разом зі спробою тренажера
+function write(v, withTr) {
   lastWrite = Date.now()
-  const node = { first: v.first, last: v.last, n: v.n, dev: deviceLabel().slice(0, 40), ...(v.uid ? { uid: v.uid } : {}), ...(v.tr ? { tr: v.tr } : {}) }
-  set(ref(db, `visits/${v.id}`), node).catch(() => { /* без мережі — запишемо наступного разу */ })
+  const node = { first: v.first, last: serverTimestamp(), n: v.n, dev: deviceLabel().slice(0, 40), ...(v.uid ? { uid: v.uid } : {}) }
+  if (withTr && v.tr) node.tr = { ...v.tr, last: serverTimestamp() }
+  update(ref(db, `visits/${v.id}`), node).catch(() => { /* без мережі — запишемо наступного разу */ })
 }
 
 function current(now) {
@@ -36,6 +41,7 @@ function current(now) {
 
 // Захід у застосунок (відкрили, повернулись у вкладку). uid — якщо учень увійшов
 export function touchVisit(uid) {
+  if (isBot()) return
   const now = Date.now(), v = current(now)
   const fresh = now - (v.last || 0) > SESSION_GAP
   if (fresh) v.n = (v.n || 0) + 1
@@ -48,11 +54,12 @@ export function touchVisit(uid) {
 
 // Спроба в 3D-тренажері (і для гостей — у них результати більше ніде не зберігаються)
 export function trainerVisit(run) {
+  if (isBot()) return
   const now = Date.now(), v = current(now)
   const tr = v.tr || { n: 0, ok: 0 }
   v.tr = { n: tr.n + 1, ok: tr.ok + (run.passed ? 1 : 0), last: now, r: run.route }
   if (!v.n) v.n = 1
   v.last = now
   save(v)
-  write(v)
+  write(v, true)
 }

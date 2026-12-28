@@ -175,10 +175,10 @@
         ".write": "(auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92') || ($vid.matches(/^v[a-z0-9]{12,24}$/) && newData.exists())",
         ".validate": "newData.hasChildren(['first','last','n'])",
         "first": {
-          ".validate": "newData.isNumber() && newData.val() <= now + 60000 && newData.val() > 1700000000000"
+          ".validate": "newData.isNumber() && newData.val() > 1700000000000 && newData.val() <= now + 7 * 86400000"
         },
         "last": {
-          ".validate": "newData.isNumber() && newData.val() <= now + 60000 && (newData.val() >= now - 600000 || newData.val() === data.val())"
+          ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())"
         },
         "n": {
           ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000"
@@ -197,7 +197,7 @@
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
           },
           "last": {
-            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+            ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())"
           },
           "r": {
             ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() < 100000"
