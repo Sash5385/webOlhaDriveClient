@@ -64,7 +64,7 @@ const scenarios = {
     await p.goto(URL + '/'); await p.waitForTimeout(2500)
     let v = await all()
     check(v.length === 1 && v[0][1].n === 1 && !v[0][1].uid && /iPhone/.test(v[0][1].dev), `гість записаний: ${JSON.stringify(v)}`)
-    await p.goto(URL + '/trainer'); await p.frameLocator('iframe[title="3D-тренажер маршрутів"]').locator('body').waitFor({ timeout: 15000 })
+    await p.goto(URL + '/trainer'); check(await p.waitForURL(/\/3d$/, { timeout: 8000 }).then(() => true, () => false), 'старе /trainer веде на /3d'); await p.frameLocator('iframe[title="3D-тренажер маршрутів"]').locator('body').waitFor({ timeout: 15000 })
     await p.frames().find(f => f.url().includes('/trainer/')).evaluate(() => parent.postMessage({ type: 'route-trainer-result', v: 1, route: 4, mode: 'exam', passed: true, time: 200, faults: [] }, location.origin))
     await p.waitForTimeout(1500); v = await all()
     check(v.length === 1 && v[0][1].tr?.n === 1 && v[0][1].tr.ok === 1 && v[0][1].tr.r === 4, `3D гостя: ${JSON.stringify(v[0]?.[1]?.tr)}`)

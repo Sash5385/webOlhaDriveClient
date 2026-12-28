@@ -329,7 +329,9 @@ export default function App() {
       } />
 
       {/* 3D-тренажер маршрутів — для всіх (результати зберігаються лише для авторизованих) */}
-      <Route path="/trainer" element={<Trainer user={user} />} />
+      {/* /3d — адреса тренажера; /trainer на сервері — це тека самого тренажера, тож пряме посилання туди переадресовується сюди (firebase.json) */}
+      <Route path="/3d" element={<Trainer user={user} />} />
+      <Route path="/trainer" element={<Navigate to="/3d" replace />} />
 
       {/* Лендінг для авторизованих — перегляд без виходу */}
       <Route path="/home" element={<Landing user={user} profile={profile} />} />

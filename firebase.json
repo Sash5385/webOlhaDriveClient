@@ -7,6 +7,9 @@
       "**/.*",
       "**/node_modules/**"
     ],
+    "redirects": [
+      { "source": "/trainer", "destination": "/3d", "type": 301 }
+    ],
     "rewrites": [
       {
         "source": "/api/report-error",
