@@ -172,6 +172,15 @@ export default defineConfig({
             }
           },
           {
+            // Моделі й текстури тренажера (trainer/a/<хеш>): назва змінюється разом із вмістом — беремо з кешу
+            urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/trainer/a/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'trainer-assets',
+              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 90 }
+            }
+          },
+          {
             // Озвучка інспектора: файли з хешем тексту в назві — кешуємо надовго
             urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/trainer/voice/'),
             handler: 'StaleWhileRevalidate',
