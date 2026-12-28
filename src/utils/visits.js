@@ -1,8 +1,7 @@
 // Облік відвідувань для адмінки («глазок» у Журналі): хто й коли заходив — учні й гості, хто грав у 3D-маршрути.
 // Без імен, IP і відбитків: випадковий id пристрою (localStorage) + тип пристрою. Учні привʼязуються до свого uid.
 // Читати visits може лише адмін (database.rules.json); старіші за 90 днів прибирає сервер.
-import { ref, update, serverTimestamp } from 'firebase/database'
-import { db } from '../firebase/config'
+import { auth } from '../firebase/config'
 
 const KEY = 'od_visit'
 const SESSION_GAP = 30 * 60 * 1000 // пауза понад 30 хв — новий захід
@@ -26,12 +25,16 @@ export function deviceLabel(ua = navigator.userAgent) {
 const isBot = () => /bot|crawl|spider|slurp|lighthouse|headlesschrome|facebookexternalhit|preview/i.test(navigator.userAgent || '')
 
 let lastWrite = 0
-// Час заходу — серверний (годинник телефону може бути збитий). tr пишемо лише разом зі спробою тренажера
-function write(v, withTr) {
+// Пишемо через сервер (/api/visit → recordVisit): він ставить свій час, перевіряє учня за токеном і обмежує спам.
+// tr шлемо лише разом зі спробою тренажера
+async function write(v, withTr) {
   lastWrite = Date.now()
-  const node = { first: v.first, last: serverTimestamp(), n: v.n, dev: deviceLabel().slice(0, 40), ...(v.uid ? { uid: v.uid } : {}) }
-  if (withTr && v.tr) node.tr = { ...v.tr, last: serverTimestamp() }
-  update(ref(db, `visits/${v.id}`), node).catch(() => { /* без мережі — запишемо наступного разу */ })
+  const body = { id: v.id, first: v.first, n: v.n, dev: deviceLabel().slice(0, 40) }
+  if (withTr && v.tr) body.tr = { n: v.tr.n, ok: v.tr.ok, r: v.tr.r }
+  try {
+    const tok = auth.currentUser ? await auth.currentUser.getIdToken() : null
+    await fetch('/api/visit', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: `Bearer ${tok}` } : {}) }, body: JSON.stringify(body) })
+  } catch { /* без мережі — запишемо наступного разу */ }
 }
 
 function current(now) {

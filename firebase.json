@@ -17,6 +17,11 @@
         "region": "europe-west1"
       },
       {
+        "source": "/api/visit",
+        "function": "recordVisit",
+        "region": "europe-west1"
+      },
+      {
         "source": "/api/calendar-link",
         "function": "calendarLink",
         "region": "europe-west1"
