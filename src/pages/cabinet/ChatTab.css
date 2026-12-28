@@ -387,9 +387,9 @@
 
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(5px); }
-  to   { opacity: 1; transform: translateY(0); }
+  to   { opacity: 1; transform: none; } /* та сама назва, що в global.css — після відкриття чату діє ця: без transform, інакше fixed-елементи «прилипають» до блоку */
 }
-.fade-up { animation: fade-up 0.18s ease both; }
+.fade-up { animation: fade-up 0.18s ease backwards; }
 
 /* ─── LIGHT THEME ──────────────────────────────────────────────── */
 [data-theme="light"] .chat-tabs {
