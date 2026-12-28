@@ -5,10 +5,12 @@ import { ref, push } from 'firebase/database'
 import { db } from '../firebase/config'
 import { registerBackHandler } from '../hooks/useBackButton'
 import { TRAINER_URL } from '../utils/trainerUrl'
+import { trainerVisit } from '../utils/visits'
 import { dbFail } from '../errorReporter'
 
 // 3D-тренажер екзаменаційних маршрутів (статичний файл /trainer/index.html у iframe).
-// Тренажер після кожної спроби шле сюди postMessage; зберігаємо в users/{uid}/trainerRuns (лише для авторизованих).
+// Тренажер після кожної спроби шле сюди postMessage; зберігаємо в users/{uid}/trainerRuns (лише для авторизованих),
+// а коротко (скільки спроб, скільки складено) — у visits, і для гостей.
 const STR = (v, n) => String(v ?? '').slice(0, n)
 
 // Номери маршрутів ТСЦ № 8042, які є в тренажері (мають збігатися з database.rules.json).
@@ -26,7 +28,6 @@ export default function Trainer({ user }) {
   useEffect(() => registerBackHandler(goBack), [goBack])
 
   useEffect(() => {
-    if (!user?.uid) return undefined
     const onMsg = (e) => {
       if (e.origin !== window.location.origin) return
       if (e.source !== frameRef.current?.contentWindow) return
@@ -48,6 +49,8 @@ export default function Trainer({ user }) {
         })) : [],
         at: Date.now(),
       }
+      trainerVisit(run) // «глазок» адмінки: хто грає, зокрема гості
+      if (!user?.uid) return
       push(ref(db, `users/${user.uid}/trainerRuns`), run).catch(dbFail('trainer:run', 'Результат тренування не збережено'))
     }
     window.addEventListener('message', onMsg)

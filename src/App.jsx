@@ -13,6 +13,7 @@ import { useToast } from './hooks/useToast'
 import { consumeBackHandler } from './hooks/useBackButton'
 import { APP_VERSION } from './version.js'
 import { preloadTrainer } from './utils/trainerPreload'
+import { touchVisit } from './utils/visits'
 
 import Auth from './pages/Auth'
 import Cabinet from './pages/Cabinet'
@@ -162,6 +163,16 @@ export default function App() {
     })
     return unsub
   }, [])
+
+  // Облік заходів для «глазка» адмінки — після того, як стало відомо, учень це чи гість
+  useEffect(() => {
+    if (loading) return undefined
+    const uid = user?.uid || null
+    touchVisit(uid)
+    const onVis = () => { if (document.visibilityState === 'visible') touchVisit(uid) }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [loading, user?.uid])
 
   // Тап по пушу, коли застосунок уже відкритий: воркер пушів не може сам змінити адресу — надсилає посилання сюди
   useEffect(() => {

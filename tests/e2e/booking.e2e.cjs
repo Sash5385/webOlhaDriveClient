@@ -57,6 +57,22 @@ async function noErrors(errs, p) {
 }
 
 const scenarios = {
+  async 'відвідування: гість, 3D-тренажер і вхід — один пристрій у «глазку»'(browser) {
+    // withBanner: службовий скрипт тесту пише localStorage і в чужому кадрі входу Firebase — там це помилка доступу
+    await L.seed(); const errs = [], p = await newPage(browser, errs, { withBanner: true })
+    const all = async () => Object.entries(await L.read('visits') || {})
+    await p.goto(URL + '/'); await p.waitForTimeout(2500)
+    let v = await all()
+    check(v.length === 1 && v[0][1].n === 1 && !v[0][1].uid && /iPhone/.test(v[0][1].dev), `гість записаний: ${JSON.stringify(v)}`)
+    await p.goto(URL + '/trainer'); await p.frameLocator('iframe[title="3D-тренажер маршрутів"]').locator('body').waitFor({ timeout: 15000 })
+    await p.frames().find(f => f.url().includes('/trainer/')).evaluate(() => parent.postMessage({ type: 'route-trainer-result', v: 1, route: 4, mode: 'exam', passed: true, time: 200, faults: [] }, location.origin))
+    await p.waitForTimeout(1500); v = await all()
+    check(v.length === 1 && v[0][1].tr?.n === 1 && v[0][1].tr.ok === 1 && v[0][1].tr.r === 4, `3D гостя: ${JSON.stringify(v[0]?.[1]?.tr)}`)
+    check(!(await L.read(`users/${L.UID}/trainerRuns`)), 'спроба гостя не пишеться в чужий акаунт')
+    await login(p); await p.waitForTimeout(2000); v = await all()
+    check(v.length === 1 && v[0][1].uid === L.UID && v[0][1].n === 1, 'після входу — той самий пристрій, привʼязаний до учня')
+    await noErrors(errs, p); await p.close()
+  },
   async 'правила БД діють'() {
     const day = await L.seed(); await L.seedTakenByOther(day, '14:00')
     await L.put('bookings/other-student/x1', { id: 'x1', date: day, time: '14:00', status: 'pending' })
