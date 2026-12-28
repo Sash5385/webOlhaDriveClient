@@ -171,45 +171,7 @@
     },
     "visits": {
       ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
-      "$vid": {
-        ".write": "(auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92') || ($vid.matches(/^v[a-z0-9]{12,24}$/) && newData.exists())",
-        ".validate": "newData.hasChildren(['first','last','n'])",
-        "first": {
-          ".validate": "newData.isNumber() && newData.val() > 1700000000000 && newData.val() <= now + 7 * 86400000"
-        },
-        "last": {
-          ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())"
-        },
-        "n": {
-          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000"
-        },
-        "dev": {
-          ".validate": "newData.isString() && newData.val().length <= 40"
-        },
-        "uid": {
-          ".validate": "newData.isString() && ((auth != null && newData.val() === auth.uid) || newData.val() === data.val())"
-        },
-        "tr": {
-          "n": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
-          },
-          "ok": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
-          },
-          "last": {
-            ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())"
-          },
-          "r": {
-            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() < 100000"
-          },
-          "$other": {
-            ".validate": false
-          }
-        },
-        "$other": {
-          ".validate": false
-        }
-      }
+      ".write": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'"
     },
     "users": {
       ".read": "auth != null && auth.uid === 'N02ZGsiO4TOLE5lPfHuLr5iYWi92'",
