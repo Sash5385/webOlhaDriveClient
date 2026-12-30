@@ -71,7 +71,7 @@ if(d&&d.version&&d.version!==B){
 if(d.critical)apply(d.version,true);
 else if(document.visibilityState==="hidden"||Date.now()-t0<5000)apply(d.version,false);
 else pending=d.version}
-else if("serviceWorker"in navigator){navigator.serviceWorker.getRegistration().then(function(r){r&&r.update()}).catch(function(){})}
+else if("serviceWorker"in navigator){navigator.serviceWorker.getRegistration().then(function(r){return r&&r.update()}).catch(function(){})}
 }).catch(function(){})}catch(e){}}
 check();setInterval(check,45000);
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){if(pending)apply(pending,false)}else check()});
