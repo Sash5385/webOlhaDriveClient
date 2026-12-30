@@ -693,6 +693,8 @@ export function subscribeGeneralChat(callback) {
 }
 
 export async function sendGeneralMessage(uid, name, text) {
+  // заблокований учень у загальний чат не пише (правила БД теж відхилять) — помилка без пояснень, як і для запису
+  if (_blocked) throw new Error('send_failed')
   const time = new Date().toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })
   await push(ref(db, 'chats/general'), {
     uid,
