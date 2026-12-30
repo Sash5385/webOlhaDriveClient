@@ -57,7 +57,7 @@ export default function QueueTab({ user, offers = {} }) {
         <div style={{ fontSize:40, marginBottom:14 }}>⏳</div>
         <div style={{ fontSize:15, fontWeight:700, color:'var(--text)', marginBottom:6 }}>Черга порожня</div>
         <div style={{ fontSize:13, color:'var(--dim)', lineHeight:1.5 }}>
-          Коли слот зайнятий — натисни на нього<br/>і стань у чергу. {autoQueue ? 'Щойно місце звільниться — запишемо вас автоматично.' : 'Щойно місце звільниться — надішлемо запрошення.'}
+          Коли слот зайнятий — натисніть на нього і станьте в чергу. {autoQueue ? 'Щойно місце звільниться — запишемо вас автоматично.' : 'Щойно місце звільниться — надішлемо запрошення.'}
         </div>
       </div>
     )

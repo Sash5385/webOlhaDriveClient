@@ -534,7 +534,7 @@ export default function BookingsTab({ user, profile, bookingsData }) {
             )}
           </div>
           <div className="booking-type">
-            {b.serviceType === 'school' ? '🎓' : '🚙'} {b.serviceName} · {b.durationHours || 1} год
+            {b.serviceType === 'school' ? '🎓' : '🚙'} {b.serviceName} · {b.durationHours || 1}{'\u00A0'}год
             {(() => {
               // manualPrice — свідомий override адміна (кнопка "Редагувати ціну і
               // час"), замінює весь розрахунок цілком, без додавання надбавки.

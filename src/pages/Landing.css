@@ -342,6 +342,12 @@
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+/* одна послуга (друга вимкнена) — картка по центру, а не біля лівого краю */
+.pricing-bubble:only-child {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc(50% - 5px);
+}
 .pricing-bubble {
   position: relative;
   overflow: hidden;
