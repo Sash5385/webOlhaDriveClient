@@ -418,11 +418,21 @@ html[data-ui="11"] #speedBox { background: #ffd84d; color: #222; border: 3px sol
 html[data-ui="11"] #speed, html[data-ui="11"] #speedBox small { color: #222; text-shadow: none; }
 html[data-ui="11"] #next { color: #fff; font-weight: 800; }
 html[data-ui="11"] #toast { background: #ffd84d; color: #222; border: 3px solid #222; border-radius: 20px; box-shadow: 0 5px 0 #222; }
-html[data-ui="11"] #result, html[data-ui="11"] #picker, html[data-ui="11"] #cfgPanel { background: #fffbea; color: #222; border: 4px solid #222; border-radius: 24px; box-shadow: 0 8px 0 #222; }
+html[data-ui="11"] :is(#result,#picker) .card, html[data-ui="11"] #cfgPanel { background: #fffbea; color: #222; border: 4px solid #222; border-radius: 24px; box-shadow: 0 8px 0 #222; }
+html[data-ui="11"] :is(#result,#picker) .card :is(h1,h2,h3,p,li,small,div,span) { color: #222; }
+html[data-ui="11"] :is(#result,#picker,#cfgPanel) .mini, html[data-ui="11"] :is(#result,#picker) button:not(#again) { background: #fff; color: #222; border: 3px solid #222; box-shadow: 0 4px 0 #222; }
+html[data-ui="11"] :is(#result,#picker) button :is(b,small,span,div) { color: #222; }
+html[data-ui="11"] #cfgPanel { padding: 8px; }
+/* вікна поверх міні-карти */
+#stage:has(#result:not([hidden])) #mm_, #stage:has(#picker:not([hidden])) #mm_, #stage:has(#cfgPanel:not([hidden])) #mm_ { display: none; }
 html[data-ui="11"] #again { background: #7cf29a; color: #222; border: 3px solid #222; border-radius: 999px; box-shadow: 0 5px 0 #222; }
 html[data-ui="11"] :is(#cam,#cfg,#rt) { background: #fff !important; color: #222 !important; border: 3px solid #222 !important; border-radius: 999px !important; box-shadow: 0 4px 0 #222 !important; opacity: 1 !important; text-shadow: none !important; }
 html[data-ui="11"] #row .mini { border-width: 2px; box-shadow: 0 3px 0 #222; padding-left: 6px; padding-right: 6px; min-width: 0; }
 html[data-ui="11"] #row { gap: 6px; }
+html[data-ui="11"] #cfgPanel:not([hidden]) { background: #fffbea !important; border: 4px solid #222 !important; border-radius: 24px !important; box-shadow: 0 8px 0 #222 !important; }
+html[data-ui="11"] #cfgPanel .mini { background: #fff !important; color: #222 !important; border: 2px solid #222 !important; box-shadow: 0 3px 0 #222 !important; }
+/* підказки не перекривають відкриті вікна */
+body:has(#result:not([hidden])) :is(#toast,#belt_), body:has(#picker:not([hidden])) :is(#toast,#belt_) { visibility: hidden; }
 </style>
 </head><body><div id="app">
   <div id="hud">
